@@ -1,9 +1,9 @@
-// Platen for Windows: the web app in a local window, served from 127.0.0.1 so ES modules load.
-// Notes stay in this profile (localStorage). Nothing is fetched from the network.
-const { app, BrowserWindow, session } = require('electron');
-const http = require('http');
+// Platen for Windows. The web app is served from the stable origin platen://app so
+// localStorage survives restarts. A random localhost port would change the origin every launch.
+const { app, BrowserWindow, protocol, session, net } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { pathToFileURL } = require('url');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -13,31 +13,39 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json',
   '.png': 'image/png',
   '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
   '.ttf': 'font/ttf',
   '.wav': 'audio/wav',
   '.txt': 'text/plain; charset=utf-8',
 };
 
-function startServer() {
+protocol.registerSchemesAsPrivileged([{
+  scheme: 'platen',
+  privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
+}]);
+
+function mime(file) {
+  return TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
+}
+
+function serveApp() {
   const root = path.join(__dirname, 'web');
-  const server = http.createServer((req, res) => {
-    let urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-    if (urlPath === '/') urlPath = '/index.html';
+  protocol.handle('platen', (request) => {
+    const url = new URL(request.url);
+    let urlPath = decodeURIComponent(url.pathname || '/');
+    if (urlPath === '/' || urlPath === '') urlPath = '/index.html';
     const file = path.normalize(path.join(root, urlPath));
-    if (!file.startsWith(root)) { res.writeHead(403); res.end(); return; }
-    fs.readFile(file, (err, data) => {
-      if (err) { res.writeHead(404); res.end('Not found'); return; }
-      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
-      res.end(data);
+    if (!file.startsWith(root)) return new Response('Forbidden', { status: 403 });
+    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return new Response('Not found', { status: 404 });
+    return net.fetch(pathToFileURL(file).href).then((res) => {
+      const headers = new Headers(res.headers);
+      headers.set('Content-Type', mime(file));
+      return new Response(res.body, { status: res.status, headers });
     });
-  });
-  return new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', () => resolve(server.address().port));
   });
 }
 
-async function createWindow() {
-  const port = await startServer();
+function createWindow() {
   const win = new BrowserWindow({
     width: 1280,
     height: 860,
@@ -48,10 +56,11 @@ async function createWindow() {
     icon: path.join(__dirname, 'icon.png'),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
-  win.loadURL(`http://127.0.0.1:${port}/index.html`);
+  win.loadURL('platen://app/index.html');
 }
 
 app.whenReady().then(() => {
+  serveApp();
   session.defaultSession.on('will-download', (_event, item) => {
     item.setSaveDialogOptions({ defaultPath: item.getFilename() });
   });

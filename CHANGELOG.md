@@ -9,6 +9,9 @@ All notable changes to Platen. Android `versionName` / `versionCode` in brackets
   overstrikes at the caret. Backspace-erases stays the default; overstrike stays optional.
 - The app is free. The Studio screen, the three-note limit and the PDF lock are gone.
 - Windows 10/11 x64 portable app with the same offline notes, sounds, export and shortcuts.
+  Notes use a stable `platen://app` origin so they survive a restart.
+- Side margins narrowed to about 5.5% of the paper so a line can run to the edge.
+- The sheet can be scrolled with a drag or the mouse wheel to reach earlier lines.
 - Bundled Noto Naskh Arabic and Noto Sans (SIL OFL 1.1) for Persian and other scripts.
 
 ## Web 3.2.0 — 2026-11-20

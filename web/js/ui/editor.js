@@ -361,7 +361,9 @@ export class Editor {
   // ---------------------------------------------------------------------------- input
   bindInput() {
     const f = this.field;
-    f.addEventListener('input', () => this.onFieldChange(f.value));
+    f.addEventListener('compositionstart', () => { this.composing = true; });
+    f.addEventListener('compositionend', () => { this.composing = false; this.onFieldChange(f.value); });
+    f.addEventListener('input', () => { if (!this.composing) this.onFieldChange(f.value); });
     f.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') { e.preventDefault(); this.engine.type(' '); this.mut++; this.publish({ stroke: true }); this.changed(); return; }
       const move = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Home: 'home', End: 'end' }[e.key];
@@ -416,12 +418,19 @@ export class Editor {
     };
     this.canvas.addEventListener('pointerup', up);
     this.canvas.addEventListener('pointercancel', () => { if (down) clearTimeout(down.timer); down = null; });
+    // Mouse wheel / trackpad: scroll the sheet so earlier or later lines can be reached and tapped.
+    this.canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      this.stage.dragBy(-e.deltaY);
+    }, { passive: false });
   }
 
   summonKeyboard() { try { this.field.focus({ preventScroll: true }); } catch { this.field.focus(); } this.syncField(); }
 
   syncField() {
     const f = this.field; if (!f) return;
+    // Rewriting the field or moving its selection cancels an in-progress IME composition.
+    if (this.composing) return;
     const text = this.engine.fieldText();
     if (f.value !== text) f.value = text;
     const n = this.engine.caretOffset();

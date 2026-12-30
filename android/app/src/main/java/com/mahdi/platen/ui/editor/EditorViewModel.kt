@@ -112,7 +112,7 @@ class EditorViewModel(
                 engine.setCursor(idx)
                 publish(composition = value.composition)
             } else if (value.composition != s.field.composition) {
-                _state.update { it.copy(field = value.copy(selection = TextRange(engine.caretOffset()))) }
+                _state.update { it.copy(field = value) }
             }
             return
         }
@@ -135,8 +135,13 @@ class EditorViewModel(
             repeat(diff.deleteGlyphs) { (engine.deleteForward() ?: engine.backspace())?.let(events::add) }
             print = typeWithHooks(diff.insert, events)
         }
-        val keepComposition = engine.fieldText() == value.text
-        publish(composition = if (keepComposition) value.composition else null, stroke = events.isNotEmpty())
+        // Keep the IME composition range so Gboard/Samsung can finish a Persian or English syllable.
+        val keepComposition = value.composition != null && engine.fieldText() == value.text
+        publish(
+            composition = if (keepComposition) value.composition else null,
+            selection = if (keepComposition) value.selection else null,
+            stroke = events.isNotEmpty(),
+        )
         // Holding backspace (or a word-delete) can erase many cells in one IME edit: one sound.
         emit(events.filterIndexed { i, e -> e != TypeEvent.ERASE || events.subList(0, i).none { it == TypeEvent.ERASE } })
         if (events.any { it != TypeEvent.BACKSPACE }) changed()
@@ -254,8 +259,15 @@ class EditorViewModel(
         saveRequests.tryEmit(Unit)
     }
 
-    private fun publish(composition: TextRange?, loading: Boolean = false, stroke: Boolean = false) {
+    private fun publish(
+        composition: TextRange?,
+        loading: Boolean = false,
+        stroke: Boolean = false,
+        selection: TextRange? = null,
+    ) {
         val text = engine.fieldText()
+        val kept = composition?.takeIf { c -> c.max <= text.length }
+        val caret = selection?.takeIf { kept != null && it.max <= text.length } ?: TextRange(engine.caretOffset())
         _state.update {
             it.copy(
                 loading = loading,
@@ -263,7 +275,7 @@ class EditorViewModel(
                 activeCount = engine.activeCount,
                 cursor = engine.cursor,
                 strokes = if (stroke) it.strokes + 1 else it.strokes,
-                field = TextFieldValue(text, TextRange(engine.caretOffset()), composition?.takeIf { c -> c.max <= text.length }),
+                field = TextFieldValue(text, caret, kept),
                 morse = morse.state,
                 printing = printing,
             )

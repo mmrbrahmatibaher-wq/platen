@@ -1,0 +1,62 @@
+# Builds the Windows zip and the web zip, then publishes GitHub release v4.0.
+# The Android APK is not built here: it must be signed with the owner's key, which is not in CI.
+# After the release exists, attach the re-signed APK in either of these ways:
+#   1. Upload Platen-4.0.apk on the GitHub release page.
+#   2. Re-run this workflow (workflow_dispatch) with apk_url set to a direct download of that APK.
+name: Release v4.0
+
+on:
+  push:
+    branches: [main]
+    tags: ['v4.0']
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: Direct URL of the re-signed Platen-4.0.apk (optional)
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Web tests
+        working-directory: web
+        run: npm test
+
+      - name: Pack the web app
+        run: |
+          rm -rf /tmp/platen-web platen-web.zip
+          mkdir -p /tmp/platen-web
+          cp -a web/index.html web/manifest.webmanifest web/css web/js web/assets web/tests web/package.json web/README.md /tmp/platen-web/
+          (cd /tmp && zip -qr "$GITHUB_WORKSPACE/platen-web.zip" platen-web)
+
+      - name: Build the Windows zip
+        run: |
+          curl -fsSL -o /tmp/electron-win.zip https://github.com/electron/electron/releases/download/v33.2.1/electron-v33.2.1-win32-x64.zip
+          ELECTRON_ZIP=/tmp/electron-win.zip ZIP="$GITHUB_WORKSPACE/Platen-4.0-windows.zip" bash windows/build-portable.sh
+
+      - name: Download the re-signed APK when a URL is given
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.apk_url != '' }}
+        run: curl -fsSL -o Platen-4.0.apk "${{ inputs.apk_url }}"
+
+      - name: Publish release v4.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=(Platen-4.0-windows.zip platen-web.zip)
+          if [ -f Platen-4.0.apk ]; then assets+=(Platen-4.0.apk); fi
+          if gh release view v4.0 >/dev/null 2>&1; then
+            gh release upload v4.0 "${assets[@]}" --clobber
+          else
+            gh release create v4.0 "${assets[@]}" --title "Platen 4.0" --notes "Platen 4.0. Windows zip and web zip are built by CI. Attach the re-signed Platen-4.0.apk separately; this workflow never sees a keystore."
+          fi

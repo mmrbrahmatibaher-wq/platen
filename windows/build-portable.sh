@@ -8,6 +8,8 @@ rm -rf "$OUT" "${OUT}.zip"
 mkdir -p "$OUT"
 unzip -q "$ELECTRON_ZIP" -d "$OUT"
 mv "$OUT/electron.exe" "$OUT/Platen.exe"
+# Keep only the English UI strings. The app itself does not use Chromium's locale packs.
+find "$OUT/locales" -type f ! -name 'en-US.pak' -delete
 rm -rf "$OUT/resources/default_app.asar"
 mkdir -p "$OUT/resources/app/web"
 cp "$ROOT/windows/main.js" "$ROOT/windows/package.json" "$OUT/resources/app/"
@@ -24,7 +26,12 @@ png = open(sys.argv[1], "rb").read()
 entry = struct.pack("<BBBBHHII", 0, 0, 0, 0, 1, 32, len(png), 22)
 open(sys.argv[2], "wb").write(struct.pack("<HHH", 0, 1, 1) + entry + png)
 PY
-mkdir -p /opt/cursor/artifacts
-( cd "$(dirname "$OUT")" && zip -qr /opt/cursor/artifacts/Platen-4.0-windows.zip "$(basename "$OUT")" )
-echo "wrote /opt/cursor/artifacts/Platen-4.0-windows.zip"
-ls -lh /opt/cursor/artifacts/Platen-4.0-windows.zip "$OUT/Platen.exe"
+# Put the icon inside Platen.exe so Explorer and the taskbar show it.
+npm install --prefix /tmp/platen-resedit resedit >/dev/null
+RESEDIT_ROOT=/tmp/platen-resedit node "$ROOT/windows/embed-icon.mjs" "$OUT/Platen.exe" "$OUT/Platen.ico"
+ZIP="${ZIP:-/tmp/Platen-4.0-windows.zip}"
+rm -f "$ZIP"
+( cd "$(dirname "$OUT")" && zip -qr "$ZIP" "$(basename "$OUT")" )
+echo "wrote $ZIP"
+ls -lh "$ZIP" "$OUT/Platen.exe"
+echo "locales left: $(ls "$OUT/locales" | wc -l)"

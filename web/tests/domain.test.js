@@ -139,6 +139,11 @@ test('portrait and landscape geometry', () => {
   assert.equal(port.paperLeft, 0); assert.equal(port.paperWidth, 889);
   assert.ok(port.toolbarTop > port.carriageBottom); assert.ok(port.toolbarTop + port.toolbarHeight <= 915);
   assert.ok(port.drumTop >= 0.3 * 915 && port.drumTop <= 0.42 * 915);
+  for (const g of [land, port]) {
+    const margin = g.textLeft - g.paperLeft;
+    assert.ok(margin > g.paperWidth * 0.045 && margin < g.paperWidth * 0.07, 'side margin stays near 5.5%');
+    assert.ok(g.textRight <= g.paperRight - margin + g.cell);
+  }
 });
 test('rows roll over the drum', () => {
   const g = stageGeometry(1280, 889, 1, 1, false);
