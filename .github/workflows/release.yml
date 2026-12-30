@@ -1,0 +1,88 @@
+# Publishes GitHub release v4.0 once.
+# The signed APK lives on the orphan branch release-assets/v4.0, not on main.
+# Later pushes to main skip the job when that release already has every asset.
+name: Release v4.0
+
+on:
+  push:
+    branches: [main]
+    tags: ['v4.0']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Skip when v4.0 already has every asset
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v4.0 --json assets --jq '.assets[].name' > /tmp/assets.txt 2>/dev/null; then
+            if grep -qx 'Platen-4.0.apk' /tmp/assets.txt \
+              && grep -qx 'Platen-4.0-windows.zip' /tmp/assets.txt \
+              && grep -qx 'platen-web.zip' /tmp/assets.txt; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "Release v4.0 already has every asset."
+              exit 0
+            fi
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        if: steps.existing.outputs.skip != 'true'
+        with:
+          node-version: 20
+
+      - name: Web tests
+        if: steps.existing.outputs.skip != 'true'
+        working-directory: web
+        run: npm test
+
+      - name: Pack the web app
+        if: steps.existing.outputs.skip != 'true'
+        run: |
+          rm -rf /tmp/platen-web platen-web.zip
+          mkdir -p /tmp/platen-web
+          cp -a web/index.html web/manifest.webmanifest web/css web/js web/assets web/tests web/package.json web/README.md /tmp/platen-web/
+          (cd /tmp && zip -qr "$GITHUB_WORKSPACE/platen-web.zip" platen-web)
+
+      - name: Build the Windows zip
+        if: steps.existing.outputs.skip != 'true'
+        run: |
+          curl -fsSL -o /tmp/electron-win.zip https://github.com/electron/electron/releases/download/v33.2.1/electron-v33.2.1-win32-x64.zip
+          ELECTRON_ZIP=/tmp/electron-win.zip ZIP="$GITHUB_WORKSPACE/Platen-4.0-windows.zip" bash windows/build-portable.sh
+
+      - name: Fetch and verify the signed APK
+        if: steps.existing.outputs.skip != 'true'
+        run: |
+          git fetch origin release-assets/v4.0
+          git show origin/release-assets/v4.0:Platen-4.0.apk > Platen-4.0.apk
+          echo "b1a1a20f93525aedf9d6e8ff410b32e397d542e4046296865a0f857d7355b949  Platen-4.0.apk" | sha256sum -c
+
+      - name: Publish release v4.0
+        if: steps.existing.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/release-notes.md << 'EOF'
+          Platen 4.0
+
+          Write to the end of the line in Persian, English, and other scripts. Tap or click anywhere in a note to keep writing there. Notes and PDF export are free and unlimited. A Windows app is included.
+
+          پلاتن ۴.۰
+
+          در فارسی، انگلیسی و خط‌های دیگر تا آخر سطر بنویس. روی هر جای یادداشت بزن یا کلیک کن و همان‌جا ادامه بده. یادداشت‌ها و خروجی PDF رایگان و بدون محدودیت‌اند. نسخه‌ی ویندوز هم همراه است.
+          EOF
+          assets=(Platen-4.0-windows.zip platen-web.zip Platen-4.0.apk)
+          if gh release view v4.0 >/dev/null 2>&1; then
+            gh release edit v4.0 --title "Platen 4.0" --notes-file /tmp/release-notes.md
+            gh release upload v4.0 "${assets[@]}" --clobber
+          else
+            gh release create v4.0 "${assets[@]}" --title "Platen 4.0" --notes-file /tmp/release-notes.md
+          fi

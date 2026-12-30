@@ -33,7 +33,7 @@ class NoteRepository(
 
     /** Creates a blank note if the active-note rule allows it. */
     suspend fun create(studio: Boolean, initial: List<Glyph> = emptyList()): CreateResult = createLock.withLock {
-        if (!NoteLimits.canCreate(dao.count(), studio)) return CreateResult.LimitReached
+        if (!NoteLimits.canCreate(dao.count(), studio)) return CreateResult.LimitReached // unlimited; kept for older call sites
         val now = clock()
         CreateResult.Created(dao.insert(NoteEntity(glyphsJson = GlyphCodec.encode(initial), createdAt = now, updatedAt = now)))
     }

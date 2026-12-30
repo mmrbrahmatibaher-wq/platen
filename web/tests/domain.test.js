@@ -102,9 +102,9 @@ test('glyph is stamped at impact before the carriage steps', () => {
   assert.ok(Strike.RISE_MS + Strike.STEP_DELAY_MS + Strike.STEP_MS <= 250); assert.ok(Strike.RISE_MS >= 20 && Strike.RISE_MS <= 60);
 });
 
-test('free tier allows three notes; studio removes the cap', () => {
-  assert.ok(L.canCreate(0, false)); assert.ok(L.canCreate(2, false)); assert.ok(!L.canCreate(3, false));
-  assert.equal(L.remaining(2, false), 1); assert.equal(L.remaining(7, false), 0); assert.ok(L.canCreate(10000, true));
+test('notes are unlimited', () => {
+  assert.ok(L.canCreate(0)); assert.ok(L.canCreate(3)); assert.ok(L.canCreate(10000));
+  assert.equal(L.remaining(7), Infinity);
 });
 test('jitter is stable, bounded and varied', () => {
   for (let i = 0; i < 2000; i++) {
@@ -139,6 +139,11 @@ test('portrait and landscape geometry', () => {
   assert.equal(port.paperLeft, 0); assert.equal(port.paperWidth, 889);
   assert.ok(port.toolbarTop > port.carriageBottom); assert.ok(port.toolbarTop + port.toolbarHeight <= 915);
   assert.ok(port.drumTop >= 0.3 * 915 && port.drumTop <= 0.42 * 915);
+  for (const g of [land, port]) {
+    const margin = g.textLeft - g.paperLeft;
+    assert.ok(margin > g.paperWidth * 0.045 && margin < g.paperWidth * 0.07, 'side margin stays near 5.5%');
+    assert.ok(g.textRight <= g.paperRight - margin + g.cell);
+  }
 });
 test('rows roll over the drum', () => {
   const g = stageGeometry(1280, 889, 1, 1, false);

@@ -15,7 +15,7 @@ export function stageGeometry(widthPx, heightPx, density = 1, fontScale = 1, por
   const cellShare = portrait ? 0.0177 : 0.0155;
   const fontPx = clamp((paperWidth * cellShare) / 0.6, 12.5 * density * fontScale, 24 * density * fontScale);
   const cell = fontPx * 0.6;
-  const margin = paperWidth * (portrait ? 0.155 : 0.158);
+  const margin = paperWidth * 0.055;
   const columns = Math.max(8, Math.floor((paperWidth - 2 * margin) / cell));
   const textLeft = paperLeft + margin;
   const baseline = rodCenter - 1.29 * carH;

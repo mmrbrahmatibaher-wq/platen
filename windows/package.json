@@ -1,0 +1,8 @@
+{
+  "name": "platen",
+  "version": "4.0.0",
+  "description": "Platen typewriter notes for Windows",
+  "main": "main.js",
+  "private": true,
+  "license": "MIT"
+}

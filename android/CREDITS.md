@@ -41,7 +41,11 @@ A manifest of the sources is kept in `sound_src/` (the large FLAC originals are 
   Used for the typed sheet, titles, wordmark and exports.
 * **Courier Prime** — © Alan Dague-Greene / Quote-Unquote Apps, SIL Open Font License 1.1.
   `OFL-CourierPrime.txt`. Used for small UI text.
-* Persian/Arabic text falls back to the device's system font (Special Elite is Latin-only).
+* **Noto Naskh Arabic** — © Google, SIL Open Font License 1.1. `licenses/OFL-Noto.txt`.
+  Used for Persian and Arabic on the sheet, including joined letters and ZWNJ half-spaces.
+* **Noto Sans** — © Google, SIL Open Font License 1.1. `licenses/OFL-Noto.txt`.
+  Used for Cyrillic and other scripts Special Elite does not cover. CJK and Indic scripts
+  fall back to the device fonts when those glyphs are not in the bundled faces.
 
 ## Artwork
 

@@ -50,14 +50,17 @@ class EraseV32ViewModelTest {
     }
 
     private fun EditorViewModel.key(text: String) {
-        val t = state.value.field.text + text
-        onFieldChange(TextFieldValue(t, TextRange(t.length)))
+        val at = state.value.field.selection.min
+        val t = state.value.field.text.substring(0, at) + text + state.value.field.text.substring(at)
+        onFieldChange(TextFieldValue(t, TextRange(at + text.length)))
     }
 
-    /** The IME's backspace: the field minus its last [n] chars. */
+    /** The IME's backspace: delete [n] chars before the caret. */
     private fun EditorViewModel.erase(n: Int = 1) {
-        val t = state.value.field.text.dropLast(n)
-        onFieldChange(TextFieldValue(t, TextRange(t.length)))
+        val at = state.value.field.selection.min
+        val from = (at - n).coerceAtLeast(0)
+        val t = state.value.field.text.removeRange(from, at)
+        onFieldChange(TextFieldValue(t, TextRange(from)))
     }
 
     private fun EditorViewModel.page() = GlyphCodec.plainText(state.value.glyphs)

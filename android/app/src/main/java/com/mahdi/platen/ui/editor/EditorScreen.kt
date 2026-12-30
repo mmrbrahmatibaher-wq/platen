@@ -167,6 +167,8 @@ fun EditorRoute(
         onFieldChange = vm::onFieldChange,
         onInsert = vm::insertText,
         onCharsPerLine = vm::setCharsPerLine,
+        onLineMetrics = vm::setLineMetrics,
+        onPlaceCursor = vm::placeCursor,
         onSettingsChange = vm::updateSettings,
         onBack = onBack,
         onOpenSettings = onOpenSettings,
@@ -178,14 +180,12 @@ fun EditorRoute(
                 vm.saveNow()
                 when (val r = c.notes.create(settings.studio)) {
                     is CreateResult.Created -> onNewSheet(r.id)
-                    CreateResult.LimitReached -> limitDialog = true
+                    CreateResult.LimitReached -> Unit
                 }
             }
         },
         onExport = { choice ->
-            if (choice.paper != null && !settings.studio) {
-                onOpenStudio()
-            } else {
+            run {
                 scope.launch {
                     vm.saveNow()
                     val glyphs = vm.currentGlyphs()
@@ -210,16 +210,6 @@ fun EditorRoute(
             }
         },
     )
-    if (limitDialog) {
-        AlertDialog(
-            onDismissRequest = { limitDialog = false },
-            modifier = Modifier.testTag("limitDialog"),
-            title = { Text("Three sheets on the desk") },
-            text = { Text("The free version keeps ${NoteLimits.FREE_ACTIVE_NOTES} active notes. Finish or remove one, or open Studio for more.") },
-            confirmButton = { TextButton(onClick = { limitDialog = false; onOpenStudio() }) { Text("See Studio") } },
-            dismissButton = { TextButton(onClick = { limitDialog = false }) { Text("OK") } },
-        )
-    }
 }
 
 data class ExportChoice(val image: ImageFormat? = null, val paper: PaperSize? = null)
@@ -235,6 +225,8 @@ fun EditorScreen(
     onFieldChange: (TextFieldValue) -> Unit,
     onInsert: (String) -> Unit,
     onCharsPerLine: (Int) -> Unit,
+    onLineMetrics: (Float, Float, (String, Boolean) -> Float) -> Unit = { _, _, _ -> },
+    onPlaceCursor: (Int) -> Unit = {},
     onSettingsChange: ((Settings) -> Settings) -> Unit,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -302,7 +294,9 @@ fun EditorScreen(
             blink = cursorBlink,
             showPrompt = state.glyphs.isEmpty() && !state.loading,
             onColumns = onCharsPerLine,
+            onLineMetrics = onLineMetrics,
             onTapPaper = { panel = null; summonKeyboard() },
+            onPlaceCursor = onPlaceCursor,
             onTapCarriage = { summonKeyboard() },
             onLongPressCarriage = { onSettingsChange { it.copy(lampOn = !it.lampOn) } },
             onPrompt = { showPrompt = true },
@@ -321,8 +315,6 @@ fun EditorScreen(
                 Column(horizontalAlignment = Alignment.End) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ShareButton(palette.stageInk, 21.dp) { showExport = true }
-                        Spacer(Modifier.width(6.dp))
-                        StagePill("Studio", Icons.Outlined.WorkspacePremium, "studio", false, onOpenStudio)
                     }
                     Spacer(Modifier.height(8.dp))
                     Counter(state, 11.sp)
@@ -337,8 +329,6 @@ fun EditorScreen(
                 StagePill("Box", Icons.Outlined.Inventory2, "back", wide, onBack)
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End) {
-                    StagePill("Studio", Icons.Outlined.WorkspacePremium, "studio", wide, onOpenStudio)
-                    Spacer(Modifier.height(if (wide) 16.dp else 10.dp))
                     Counter(state, if (wide) 13.sp else 11.sp)
                     Spacer(Modifier.height(h * 0.05f))
                     ShareButton(palette.stageInk, if (wide) 25.dp else 22.dp) { showExport = true }
@@ -541,7 +531,7 @@ fun EditorScreen(
     }
     if (showExport) {
         ExportDialog(
-            studio = settings.studio,
+            studio = true,
             onChoose = { showExport = false; onExport(it) },
             onDismiss = { showExport = false },
         )
@@ -702,9 +692,8 @@ private fun ExportDialog(studio: Boolean, onChoose: (ExportChoice) -> Unit, onDi
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 ExportRow("Image", "4:5, for chats and posts", "export_image") { onChoose(ExportChoice(image = ImageFormat.STANDARD)) }
                 ExportRow("Story", "9:16, Instagram Story size", "export_story") { onChoose(ExportChoice(image = ImageFormat.STORY)) }
-                val lock = if (studio) "" else "  · Studio"
                 PaperSize.entries.forEach { p ->
-                    ExportRow("PDF ${p.label}$lock", "Print-ready typed letter", "export_${p.name}") { onChoose(ExportChoice(paper = p)) }
+                    ExportRow("PDF ${p.label}", "Print-ready typed letter", "export_${p.name}") { onChoose(ExportChoice(paper = p)) }
                 }
             }
         },

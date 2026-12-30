@@ -115,7 +115,7 @@ class StageGeometry private constructor(
             val cellShare = if (portrait) 0.0177f else 0.0155f
             val fontPx = (paperWidth * cellShare / 0.6f).coerceIn(12.5f * density * fontScale, 24f * density * fontScale)
             val cell = fontPx * 0.6f
-            val margin = paperWidth * (if (portrait) 0.155f else 0.158f)
+            val margin = paperWidth * 0.055f
             val columns = floor((paperWidth - 2 * margin) / cell).toInt().coerceAtLeast(8)
             val textLeft = paperLeft + margin
             val baseline = rodCenter - 1.29f * carH

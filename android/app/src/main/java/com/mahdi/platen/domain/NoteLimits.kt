@@ -1,15 +1,9 @@
 package com.mahdi.platen.domain
 
-/** Business rules for how many notes a writer may keep. Checked in the domain, not the UI. */
+/** Notes are unlimited. The old studio flag is ignored so saved settings still load. */
 object NoteLimits {
-    const val FREE_ACTIVE_NOTES = 3
-
-    fun maxNotes(studio: Boolean): Int = if (studio) Int.MAX_VALUE else FREE_ACTIVE_NOTES
-
-    fun canCreate(existing: Int, studio: Boolean): Boolean = existing < maxNotes(studio)
-
-    fun remaining(existing: Int, studio: Boolean): Int =
-        if (studio) Int.MAX_VALUE else (FREE_ACTIVE_NOTES - existing).coerceAtLeast(0)
+    fun canCreate(existing: Int, studio: Boolean = true): Boolean = true
+    fun remaining(existing: Int, studio: Boolean = true): Int = Int.MAX_VALUE
 }
 
 sealed interface CreateResult {

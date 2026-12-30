@@ -1,8 +1,7 @@
 // Port of domain/NoteLimits.kt and export/ExportSpec.kt (pure rules).
-export const FREE_ACTIVE_NOTES = 3;
-export const maxNotes = (studio) => (studio ? Infinity : FREE_ACTIVE_NOTES);
-export const canCreate = (existing, studio) => existing < maxNotes(studio);
-export const remaining = (existing, studio) => (studio ? Infinity : Math.max(0, FREE_ACTIVE_NOTES - existing));
+/** Notes are unlimited. Kept so older callers still compile; the arguments are ignored. */
+export const canCreate = () => true;
+export const remaining = () => Infinity;
 
 export const ImageFormat = Object.freeze({
   STANDARD: { key: 'STANDARD', label: 'Image', widthPx: 1080, heightPx: 1350 },

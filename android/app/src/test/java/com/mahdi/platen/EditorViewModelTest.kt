@@ -88,12 +88,24 @@ class EditorViewModelTest {
         vm.input("H")
         vm.input("Hi")
         vm.input("Hi ")
-        vm.input("Hi")       // IME backspace -> the carriage steps back over the space
-        vm.input("H")        // ...and over the i
+        fun back() {
+            val at = vm.state.value.field.selection.min
+            val t = vm.state.value.field.text.removeRange(at - 1, at)
+            vm.onFieldChange(TextFieldValue(t, TextRange(at - 1)))
+        }
+        back(); back()
         assertEquals(1, vm.state.value.cursor)
-        vm.input("Ho")       // a different letter on the i: overstrike
-        vm.input("Ho ")      // space over a space just advances
-        vm.input("Ho \n")
+        // a different letter inserted at the caret overstrikes the i
+        val at = vm.state.value.field.selection.min
+        val over = vm.state.value.field.text.substring(0, at) + "o" + vm.state.value.field.text.substring(at)
+        vm.onFieldChange(TextFieldValue(over, TextRange(at + 1)))
+        // The line already ends with the space typed before the correction. Space at the caret
+        // steps over it; Return then feeds the line.
+        val spaceAt = vm.state.value.field.selection.min
+        val spaced = vm.state.value.field.text.substring(0, spaceAt) + " " + vm.state.value.field.text.substring(spaceAt)
+        vm.onFieldChange(TextFieldValue(spaced, TextRange(spaceAt + 1)))
+        val ended = vm.state.value.field.text + "\n"
+        vm.onFieldChange(TextFieldValue(ended, TextRange(ended.length)))
         val s = vm.state.value
         assertEquals(listOf(Glyph("H"), Glyph("i", true, "o"), Glyph(" "), Glyph("\n")), s.glyphs)
         assertEquals("Ho \n", s.field.text)
@@ -125,11 +137,12 @@ class EditorViewModelTest {
         assertNull(vm.state.value.field.composition)
     }
 
-    @Test fun caretIsPinnedToEnd() = runTest(dispatcher) {
+    @Test fun caretCanMoveIntoTheText() = runTest(dispatcher) {
         val vm = vm(newNote())
         vm.input("abc")
         vm.onFieldChange(TextFieldValue("abc", TextRange(1)))
-        assertEquals(TextRange(3), vm.state.value.field.selection)
+        assertEquals(TextRange(1), vm.state.value.field.selection)
+        assertEquals(1, vm.state.value.cursor)
     }
 
     @Test fun limitRejectsAndResetsField() = runTest(dispatcher) {
@@ -189,12 +202,9 @@ class EditorViewModelTest {
         assertTrue(sound.played.contains(TypeEvent.BELL))
     }
 
-    @Test fun notesViewModelEnforcesLimitAndStudio() = runTest(dispatcher) {
+    @Test fun notesViewModelAllowsMoreThanThreeNotes() = runTest(dispatcher) {
         val nvm = NotesViewModel(repo, settings)
-        repeat(3) { assertTrue(nvm.create() is CreateResult.Created) }
-        assertEquals(CreateResult.LimitReached, nvm.create())
-        settings.update { it.copy(studio = true) }
-        assertTrue(nvm.create() is CreateResult.Created)
+        repeat(4) { assertTrue(nvm.create() is CreateResult.Created) }
         advanceUntilIdle()
         assertEquals(4, nvm.notes.value!!.size)
         nvm.delete(nvm.notes.value!!.first().id)

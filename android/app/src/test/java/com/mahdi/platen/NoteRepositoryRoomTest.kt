@@ -44,11 +44,8 @@ class NoteRepositoryRoomTest {
         assertNull(repo.get(id))
     }
 
-    @Test fun freeLimitEnforcedInRepository() = runBlocking {
-        repeat(3) { assertTrue(repo.create(studio = false) is CreateResult.Created) }
-        assertEquals(CreateResult.LimitReached, repo.create(studio = false))
-        assertEquals(3, repo.count())
-        assertTrue(repo.create(studio = true) is CreateResult.Created)
+    @Test fun notesAreUnlimitedInRepository() = runBlocking {
+        repeat(4) { assertTrue(repo.create(studio = false) is CreateResult.Created) }
         assertEquals(4, repo.count())
     }
 

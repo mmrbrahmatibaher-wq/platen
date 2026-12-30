@@ -1,6 +1,5 @@
 // Local persistence (the web stand-in for Room + DataStore): notes and settings in localStorage.
 import { encode, decode } from './engine/glyph.js';
-import { canCreate } from './engine/limits.js';
 
 const NOTES = 'platen.notes', SETTINGS = 'platen.settings', NEXT = 'platen.nextId';
 
@@ -37,9 +36,8 @@ export class Store {
   /** Newest first, like NoteDao.observeAll(). */
   list() { return [...this.notes].sort((a, b) => b.updatedAt - a.updatedAt || b.id - a.id); }
   get(id) { return this.notes.find((n) => n.id === id) || null; }
-  /** Creates a blank note if the active-note rule allows it: { id } or { limit: true }. */
+  /** Creates a blank note. Notes are unlimited. */
   create(initial = []) {
-    if (!canCreate(this.notes.length, this.settings.studio)) return { limit: true };
     const now = Date.now();
     const id = this.nextId++;
     this.notes.push({ id, glyphs: initial, createdAt: now, updatedAt: now });

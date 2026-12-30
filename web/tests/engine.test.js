@@ -20,13 +20,13 @@ test('empty input does nothing', () => { const e = new TypewriterEngine(); asser
 test('typewriter backspace only moves the carriage', () => {
   const e = new TypewriterEngine(); e.type('cat');
   assert.equal(e.backspace(), E.BACKSPACE); assert.equal(e.size, 3); assert.equal(e.cursor, 2);
-  assert.ok(!e.glyphs.some((g) => g.s)); assert.equal(e.fieldText(), 'ca');
+  assert.ok(!e.glyphs.some((g) => g.s)); assert.equal(e.fieldText(), 'cat'); assert.equal(e.cursor, 2);
 });
 test('typing a different letter overstrikes the cell', () => {
   const e = new TypewriterEngine(); e.type('abc'); e.backspace(); e.backspace();
   assert.deepEqual(e.type('X'), [E.STRIKE]);
   assert.deepEqual(e.glyphs[1], { c: 'b', s: true, o: 'X' });
-  assert.equal(e.fieldText(), 'aX'); assert.equal(plainText(e.glyphs), 'aXc'); assert.equal(plainText(e.glyphs, true), 'abc');
+  assert.equal(e.fieldText(), 'aXc'); assert.equal(e.cursor, 2); assert.equal(plainText(e.glyphs), 'aXc'); assert.equal(plainText(e.glyphs, true), 'abc');
 });
 test('same letter re-inks and space just advances', () => {
   const e = new TypewriterEngine(); e.type('ab c'); for (let i = 0; i < 4; i++) e.backspace();
@@ -39,7 +39,7 @@ test('backspace stops at the left margin', () => {
 });
 test('return always feeds at the end', () => {
   const e = new TypewriterEngine(); e.type('abc'); e.backspace(); e.backspace();
-  assert.deepEqual(e.type('\n'), [E.RETURN]); assert.equal(plainText(e.glyphs), 'abc\n'); assert.equal(e.cursor, 4);
+  assert.deepEqual(e.type('\n'), [E.RETURN]); assert.equal(plainText(e.glyphs), 'a\nbc'); assert.equal(e.cursor, 2);
 });
 test('delete mode removes glyph and newline', () => {
   const e = new TypewriterEngine(); e.mode = CorrectionMode.DELETE; e.type('dog');
@@ -65,7 +65,7 @@ test('limit counts newlines and spaces; overtyping never grows the sheet', () =>
 });
 test('surrogate pair emoji is one glyph', () => {
   const e = new TypewriterEngine(); e.type('a😀b'); assert.deepEqual(texts(e), ['a', '😀', 'b']);
-  e.backspace(); e.backspace(); assert.equal(e.fieldText(), 'a'); e.type('z');
+  e.backspace(); e.backspace(); assert.equal(e.fieldText(), 'a😀b'); assert.equal(e.cursor, 1); e.type('z');
   assert.deepEqual(e.glyphs[1], { c: '😀', s: true, o: 'z' });
 });
 test('ZWJ family, flags and skin tones are single glyphs', () => {
@@ -85,7 +85,7 @@ test('Persian text with ZWNJ and harakat', () => {
   const text = '\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645 \u0633\u064E\u0644\u0627\u0645';
   e.type(text);
   assert.ok(e.glyphs.some((g) => g.c === '\u06CC\u200C')); assert.ok(e.glyphs.some((g) => g.c === '\u0633\u064E'));
-  assert.equal(e.activeText(), text); assert.equal(e.activeCount, 12); e.backspace(); assert.equal(e.fieldText(), text.slice(0, -1));
+  assert.equal(e.activeText(), text); assert.equal(e.activeCount, 12); e.backspace(); assert.equal(e.fieldText(), text); assert.equal(e.cursor, 11);
 });
 test('column counts glyphs since last newline', () => {
   const e = new TypewriterEngine(); e.type('abc\nde'); assert.equal(e.column(), 2); e.backspace(); assert.equal(e.column(), 1); e.type('\n'); assert.equal(e.column(), 0);
@@ -135,20 +135,21 @@ test('grapheme splitting', () => {
   assert.deepEqual(Graphemes.split('1️⃣❤️'), ['1️⃣', '❤️']);
   assert.deepEqual(Graphemes.boundaries('a😀b'), [0, 1, 3, 4]);
 });
-const D = (d, i) => ({ deleteGlyphs: d, insert: i });
+const D = (at, d, i) => ({ at, deleteGlyphs: d, insert: i });
 test('input diff', () => {
-  assert.deepEqual(inputDiff('ab', 'abc'), D(0, 'c'));
-  assert.deepEqual(inputDiff('he', 'hello '), D(0, 'llo '));
-  assert.deepEqual(inputDiff('abc', 'ab'), D(1, ''));
-  assert.deepEqual(inputDiff('a😀', 'a'), D(1, ''));
-  assert.deepEqual(inputDiff('a😀', 'a\uD83D'), D(1, ''));
-  assert.deepEqual(inputDiff('teh', 'the '), D(2, 'he '));
-  assert.deepEqual(inputDiff('abc', ''), D(3, ''));
-  assert.deepEqual(inputDiff('abc', 'abc'), D(0, ''));
-  assert.deepEqual(inputDiff('e', 'e\u0301'), D(0, '\u0301'));
-  assert.deepEqual(inputDiff('👍', '👍🏽'), D(0, '🏽'));
-  assert.deepEqual(inputDiff('xa\u0301', 'xa\u0300'), D(1, 'a\u0300'));
-  assert.deepEqual(inputDiff('سلام', 'سلا'), D(1, ''));
+  assert.deepEqual(inputDiff('ab', 'abc'), D(2, 0, 'c'));
+  assert.deepEqual(inputDiff('he', 'hello '), D(2, 0, 'llo '));
+  assert.deepEqual(inputDiff('abc', 'ab'), D(2, 1, ''));
+  assert.deepEqual(inputDiff('a😀', 'a'), D(1, 1, ''));
+  assert.deepEqual(inputDiff('a😀', 'a\uD83D'), D(1, 1, ''));
+  assert.deepEqual(inputDiff('teh', 'the '), D(1, 2, 'he '));
+  assert.deepEqual(inputDiff('abc', ''), D(0, 3, ''));
+  assert.deepEqual(inputDiff('abc', 'abc'), D(3, 0, ''));
+  assert.deepEqual(inputDiff('e', 'e\u0301'), D(1, 0, '\u0301'));
+  assert.deepEqual(inputDiff('👍', '👍🏽'), D(2, 0, '🏽'));
+  assert.deepEqual(inputDiff('xa\u0301', 'xa\u0300'), D(1, 1, 'a\u0300'));
+  assert.deepEqual(inputDiff('سلام', 'سلا'), D(3, 1, ''));
+  assert.deepEqual(inputDiff('hello', 'helXlo'), D(3, 0, 'X'));
 });
 
 // ---- sheet layout
@@ -159,4 +160,22 @@ test('layout word-wraps, breaks long words, wide glyphs take two cells, spaces h
   const wide = sheetLayout([glyph('😀'), glyph('a')], 10); assert.equal(wide.cols[1], 2);
   const full = sheetLayout(gl('abcd'), 4); assert.equal(full.cursorRow, 1); assert.equal(full.cursorCol, 0);
   const nl = sheetLayout(gl('ab\ncd'), 10); assert.equal(nl.rows[3], 1); assert.equal(nl.cursorCol, 2);
+});
+test('measured Persian fills the line instead of wrapping at the cell count', () => {
+  const glyphs = gl('سلام دنیا این یک خط فارسی است که باید تا حاشیه ادامه پیدا کند');
+  const measure = (text) => [...text].length * 0.55; // narrower than one cell, as joined Persian often is
+  const lay = sheetLayout(glyphs, 20, glyphs.length, { lineWidth: 20, cell: 1, measure });
+  const cellLay = sheetLayout(glyphs, 20);
+  assert.ok(lay.rowCount < cellLay.rowCount, 'shaped wrap uses fewer lines than one-cell-per-letter');
+  // The first line reaches close to the far margin.
+  let maxRight = 0;
+  for (let i = 0; i < glyphs.length; i++) if (lay.rows[i] === 0) maxRight = Math.max(maxRight, 20 - lay.xs[i]);
+  assert.ok(maxRight > 16, 'first Persian line fills most of the width, got ' + maxRight);
+});
+test('caret can sit in the middle and typing inserts there', () => {
+  const e = new TypewriterEngine(); e.mode = CorrectionMode.DELETE; e.type('abcd');
+  e.setCursor(2); e.type('X');
+  assert.equal(e.activeText(), 'abXcd'); assert.equal(e.cursor, 3);
+  e.setCursor(1); e.backspace();
+  assert.equal(e.activeText(), 'bXcd');
 });

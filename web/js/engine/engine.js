@@ -16,6 +16,10 @@ export class TypewriterEngine {
     this._columns = 40;
     this.bellColumn = 0;
     this.cursor = 0;
+    /** Optional shaped-width measurer and line width, set by the stage. */
+    this.measure = null;
+    this.lineWidth = 0;
+    this.cell = 1;
     this.reset(initial);
   }
   get columns() { return this._columns; }
@@ -31,23 +35,69 @@ export class TypewriterEngine {
     this.cursor = this.list.length;
   }
 
+  setCursor(index) {
+    this.cursor = Math.min(Math.max(index | 0, 0), this.list.length);
+  }
+
   lineStart() {
-    for (let i = this.list.length - 1; i >= 0; i--) if (isNewline(this.list[i])) return i + 1;
+    for (let i = this.cursor - 1; i >= 0; i--) if (isNewline(this.list[i])) return i + 1;
     return 0;
+  }
+  lineEnd() {
+    for (let i = this.cursor; i < this.list.length; i++) if (isNewline(this.list[i])) return i;
+    return this.list.length;
   }
   column() { return this.cursor - this.lineStart(); }
 
-  /** Mirror for the hidden input field: what sits left of the carriage (overstrikes as typed). */
+  /** Full readable text of the sheet (overstrikes read as the key typed on top). */
   fieldText() {
     let s = '';
-    for (let i = 0; i < this.cursor; i++) { const g = this.list[i]; s += g.s && g.o != null ? g.o : g.c; }
+    for (const g of this.list) s += g.s && g.o != null ? g.o : g.c;
     return s;
   }
   activeText() { return this.fieldText(); }
-  layout() { return sheetLayout(this.list, this.columns, this.cursor); }
+
+  /** UTF-16 offset of the caret inside fieldText(). */
+  caretOffset() {
+    let n = 0;
+    for (let i = 0; i < this.cursor; i++) {
+      const g = this.list[i];
+      n += (g.s && g.o != null ? g.o : g.c).length;
+    }
+    return n;
+  }
+
+  /** Glyph index for a UTF-16 offset in fieldText(). */
+  glyphIndexAt(offset) {
+    let n = 0;
+    const target = Math.max(0, offset | 0);
+    for (let i = 0; i < this.list.length; i++) {
+      if (n >= target) return i;
+      const g = this.list[i];
+      n += (g.s && g.o != null ? g.o : g.c).length;
+    }
+    return this.list.length;
+  }
+
+  layoutOpts() {
+    if (this.measure && this.lineWidth > 0) return { lineWidth: this.lineWidth, cell: this.cell || 1, measure: this.measure };
+    return {};
+  }
+  layout() { return sheetLayout(this.list, this.columns, this.cursor, this.layoutOpts()); }
+
   lineCursorCol() {
-    const ls = this.lineStart();
-    return sheetLayout(this.list.slice(ls), this.columns, this.cursor - ls).cursorCol;
+    return this.layout().cursorCol;
+  }
+
+  /** 0..1 progress of the caret across the current line, from the starting margin. */
+  lineProgress() {
+    const lay = this.layout();
+    const span = lay.lineWidth || this.columns;
+    if (!(span > 0)) return 0;
+    const rtl = this.cursor < this.list.length ? !!lay.rtlAt[this.cursor]
+      : this.cursor > 0 && !isNewline(this.list[this.cursor - 1]) && !!lay.rtlAt[this.cursor - 1];
+    const x = lay.cursorX || 0;
+    return rtl ? (span - x) / span : x / span;
   }
 
   type(input) {
@@ -59,13 +109,14 @@ export class TypewriterEngine {
       if (clean == null) continue;
       if (clean === '\n') {
         if (this.list.length >= this.limit) { events.push(TypeEvent.LIMIT); break; }
-        this.list.push(glyph('\n')); this.cursor = this.list.length;
+        this.list.splice(this.cursor, 0, glyph('\n'));
+        this.cursor++;
         events.push(TypeEvent.RETURN);
         continue;
       }
-      const bell = this.bellColumn > 0 ? this.bellColumn : 0;
-      const before = bell > 0 ? this.lineCursorCol() : 0;
-      if (this.cursor < this.list.length) {
+      const before = this.bellMetric();
+      const inserted = this.mode === CorrectionMode.DELETE || this.cursor >= this.list.length;
+      if (!inserted) {
         const g = this.list[this.cursor];
         if (clean === ' ') events.push(TypeEvent.SPACE);
         else if (!g.s && g.c === clean) events.push(TypeEvent.KEY);
@@ -73,24 +124,49 @@ export class TypewriterEngine {
         else { this.list[this.cursor] = glyph(g.c, true, clean); events.push(TypeEvent.STRIKE); }
         this.cursor++;
       } else {
-        const last = this.list[this.list.length - 1];
-        if (last && !last.s && !isNewline(last) && Graphemes.split(last.c + clean).length === 1) {
-          this.list[this.list.length - 1] = { ...last, c: last.c + clean };
+        const prev = this.cursor > 0 ? this.list[this.cursor - 1] : null;
+        if (prev && !prev.s && !isNewline(prev) && Graphemes.split(prev.c + clean).length === 1) {
+          this.list[this.cursor - 1] = { ...prev, c: prev.c + clean };
           continue;
         }
         if (this.list.length >= this.limit) { events.push(TypeEvent.LIMIT); break; }
-        this.list.push(glyph(clean)); this.cursor = this.list.length;
+        this.list.splice(this.cursor, 0, glyph(clean));
+        this.cursor++;
         events.push(clean === ' ' ? TypeEvent.SPACE : TypeEvent.KEY);
       }
-      if (bell > 0) {
-        const after = this.lineCursorCol();
-        if (before < bell && after >= bell) events.push(TypeEvent.BELL);
-      }
+      if (this.crossedBell(before, this.bellMetric())) events.push(TypeEvent.BELL);
     }
     return events;
   }
 
-  /** STRIKE mode: step back one cell (or null at the margin). DELETE mode: erase, newlines too. */
+  /** Bell metric: column on the Latin grid, or 0..1 progress on a measured line. */
+  bellMetric() {
+    const lay = this.layout();
+    const measured = this.measure && this.lineWidth > 0 && this.cursorLineMeasured(lay);
+    if (measured) return this.lineProgress();
+    return lay.cursorCol;
+  }
+  cursorLineMeasured(lay) {
+    const i = this.cursor < this.list.length ? this.cursor : this.cursor - 1;
+    if (i < 0 || i >= this.list.length) return false;
+    // A measured line stores advances that are not whole cells.
+    return Math.abs((lay.ws[i] || 0) - (lay.widths[i] || 0) * (lay.cell || 1)) > 0.01 || !!lay.rtlAt[i];
+  }
+  crossedBell(before, after) {
+    const measured = this.measure && this.lineWidth > 0 && typeof before === 'number' && before <= 1 && after <= 1 && this.columns >= 12 && this.cursorLineMeasured(this.layout());
+    if (measured) return before < MARGIN_SHARE && after >= MARGIN_SHARE;
+    const bell = this.bellColumn > 0 ? this.bellColumn : 0;
+    return bell > 0 && before < bell && after >= bell;
+  }
+
+  /** Remove the glyph at the caret (used when an IME edit deletes forward from a known offset). */
+  deleteForward() {
+    if (this.cursor >= this.list.length) return null;
+    this.list.splice(this.cursor, 1);
+    return TypeEvent.ERASE;
+  }
+
+  /** STRIKE: step back one glyph, stopping at the start of the line. DELETE: erase, newlines too. */
   backspace() {
     if (this.mode === CorrectionMode.DELETE) {
       if (this.cursor === 0) return null;
@@ -114,10 +190,11 @@ export class TypewriterEngine {
   }
   currentLine() {
     let s = '';
-    for (let i = this.lineStart(); i < this.list.length; i++) s += visible(this.list[i]);
+    for (let i = this.lineStart(); i < this.lineEnd(); i++) s += visible(this.list[i]);
     return s;
   }
-  toLineEnd() { this.cursor = this.list.length; }
+  toLineEnd() { this.cursor = this.lineEnd(); }
+  toLineStart() { this.cursor = this.lineStart(); }
 }
 
 const visible = (g) => (g.s ? OVERSTRIKE : g.c);
@@ -135,32 +212,43 @@ function sanitize(cluster) {
   return sb.length ? sb : null;
 }
 
-/** Port of InputDiff.kt: what the IME did to the hidden field, as typewriter operations. */
+/**
+ * What the IME did to the field. The change is the span between the common prefix and the
+ * common suffix, so an edit in the middle of the note is reported at its own offset.
+ */
 export function inputDiff(old, now) {
-  if (old === now) return { deleteGlyphs: 0, insert: '' };
+  if (old === now) return { at: old.length, deleteGlyphs: 0, insert: '' };
   let p = 0;
   const max = Math.min(old.length, now.length);
   while (p < max && old[p] === now[p]) p++;
+  let s = 0;
+  while (s < old.length - p && s < now.length - p && old[old.length - 1 - s] === now[now.length - 1 - s]) s++;
   const bounds = Graphemes.boundaries(old);
   let aligned = 0;
   for (const b of bounds) { if (b <= p) aligned = b; else break; }
   const low = (c) => c >= 0xdc00 && c <= 0xdfff;
-  const high = (c) => c >= 0xd800 && c <= 0xdbff;
   if (aligned > 0 && aligned < now.length && low(now.charCodeAt(aligned))) {
     const prev = bounds.filter((b) => b < aligned);
     aligned = prev.length ? prev[prev.length - 1] : 0;
   }
-  const deleted = Graphemes.count(old.slice(aligned));
-  const tail = now.slice(aligned);
+  // Don't let the kept suffix start inside a cluster of the old text.
+  let oldEnd = old.length - s;
+  for (const b of bounds) { if (b >= oldEnd) { oldEnd = b; break; } }
+  if (oldEnd < aligned) oldEnd = aligned;
+  const deleted = Graphemes.count(old.slice(aligned, oldEnd));
+  const newEnd = Math.max(aligned, now.length - (old.length - oldEnd));
+  const tail = now.slice(aligned, newEnd);
   let insert = '';
   for (let i = 0; i < tail.length; i++) {
     const c = tail.charCodeAt(i);
+    const high = (x) => x >= 0xd800 && x <= 0xdbff;
     if (high(c)) { if (i + 1 < tail.length && low(tail.charCodeAt(i + 1))) insert += tail[i]; }
     else if (low(c)) { if (i > 0 && high(tail.charCodeAt(i - 1))) insert += tail[i]; }
     else insert += tail[i];
   }
-  return { deleteGlyphs: deleted, insert };
+  return { at: aligned, deleteGlyphs: deleted, insert };
 }
 
 /** Carriage.nearMargin */
 export const nearMargin = (cursorCol, columns) => columns >= 12 && cursorCol >= Math.ceil(columns * MARGIN_SHARE);
+export const nearMarginProgress = (progress, columns) => columns >= 12 && progress >= MARGIN_SHARE;

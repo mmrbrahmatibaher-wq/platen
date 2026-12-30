@@ -1,7 +1,7 @@
 {
   "name": "Platen",
   "short_name": "Platen",
-  "description": "Short notes on a typewriter. Real keys, real sounds, no going back.",
+  "description": "Short notes on a typewriter. Real keys, real sounds, write anywhere.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -39,7 +39,8 @@ class TypewriterEngineTest {
         assertEquals(3, e.size)
         assertEquals(2, e.cursor)
         assertFalse(e.glyphs.any { it.struck })
-        assertEquals("ca", e.fieldText())
+        assertEquals("cat", e.fieldText())
+        assertEquals(2, e.cursor)
         assertEquals(3, e.activeCount)
     }
 
@@ -50,7 +51,8 @@ class TypewriterEngineTest {
         assertEquals(listOf(TypeEvent.STRIKE), e.type("X"))
         assertEquals(3, e.size)
         assertEquals(Glyph("b", struck = true, over = "X"), e.glyphs[1])
-        assertEquals("aX", e.fieldText())
+        assertEquals("aXc", e.fieldText())
+        assertEquals(2, e.cursor)
         assertEquals("aXc", GlyphCodec.plainText(e.glyphs))
         assertEquals("abc", GlyphCodec.plainText(e.glyphs, includeStruck = true))
     }
@@ -80,8 +82,8 @@ class TypewriterEngineTest {
         e.type("abc")
         e.backspace(); e.backspace()
         assertEquals(listOf(TypeEvent.RETURN), e.type("\n"))
-        assertEquals("abc\n", GlyphCodec.plainText(e.glyphs))
-        assertEquals(4, e.cursor)
+        assertEquals("a\nbc", GlyphCodec.plainText(e.glyphs))
+        assertEquals(2, e.cursor)
     }
 
     @Test fun deleteModeRemovesGlyph() {
@@ -156,7 +158,8 @@ class TypewriterEngineTest {
         e.type("a😀b")
         assertEquals(listOf("a", "😀", "b"), e.glyphs.map { it.text })
         e.backspace(); e.backspace()
-        assertEquals("a", e.fieldText())
+        assertEquals("a😀b", e.fieldText())
+        assertEquals(1, e.cursor)
         e.type("z")
         assertTrue(e.glyphs[1].struck)
         assertEquals("😀", e.glyphs[1].text)
@@ -213,7 +216,8 @@ class TypewriterEngineTest {
         assertEquals(text, e.activeText())
         assertEquals(12, e.activeCount)
         e.backspace()
-        assertEquals(text.dropLast(1), e.fieldText())
+        assertEquals(text, e.fieldText())
+        assertEquals(11, e.cursor)
     }
 
     @Test fun columnCountsGlyphsSinceLastNewline() {
