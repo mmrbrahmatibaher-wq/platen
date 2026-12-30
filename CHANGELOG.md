@@ -2,6 +2,15 @@
 
 All notable changes to Platen. Android `versionName` / `versionCode` in brackets.
 
+## 4.0 [6] — 2026-12-30
+- Lines fill the sheet up to the far margin in every script. Persian/Arabic wraps by shaped width,
+  with joined letters and ZWNJ, instead of counting one monospace cell per letter.
+- The caret can move: tap or click the sheet, or use arrows, Home and End. Typing inserts or
+  overstrikes at the caret. Backspace-erases stays the default; overstrike stays optional.
+- The app is free. The Studio screen, the three-note limit and the PDF lock are gone.
+- Windows 10/11 x64 portable app with the same offline notes, sounds, export and shortcuts.
+- Bundled Noto Naskh Arabic and Noto Sans (SIL OFL 1.1) for Persian and other scripts.
+
 ## Web 3.2.0 — 2026-11-20
 - First web version: a plain HTML/CSS/JS port of Android 3.2 (no build step, no dependencies,
   no CDN). Same stage, strike choreography, sounds, Morse mode, night lamp, themes, charms,

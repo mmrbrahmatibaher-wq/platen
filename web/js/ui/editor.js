@@ -5,13 +5,31 @@ import { TypeEvent as E, CorrectionMode } from '../engine/glyph.js';
 import { MorseController, LETTERS, MorseDir } from '../engine/morse.js';
 import * as Title from '../engine/title.js';
 import { randomPrompt } from '../engine/prompts.js';
-import { ImageFormat, PaperSize, FREE_ACTIVE_NOTES } from '../engine/limits.js';
+import { ImageFormat, PaperSize } from '../engine/limits.js';
 import { TypewriterStage } from '../stage/stage.js';
+import { hitCursor } from '../engine/layout.js';
 import { paletteFor, rgba, lerpColor, luminance, PORTRAIT_VOID, THEMES, THEME_LABEL } from '../palette.js';
 import { renderImage, renderPdf, deliver } from '../export.js';
 import { h, icon, switchEl, slider, dialog, grouped } from './dom.js';
 
 const PRINT_LEAD_IN_MS = 220, PRINT_DELAY_MS = 35, AUTOSAVE_MS = 500;
+
+/** Prefer the caret when a text diff is ambiguous, e.g. inserting a space before another space. */
+function caretDiff(old, now, prevCaret, caret) {
+  if (now.length > old.length) {
+    const n = now.length - old.length;
+    const at = caret - n;
+    if (at >= 0 && now.slice(0, at) + now.slice(caret) === old && at === prevCaret) {
+      return { at, deleteGlyphs: 0, insert: now.slice(at, caret) };
+    }
+  } else if (now.length < old.length) {
+    const n = old.length - now.length;
+    if (caret + n <= old.length && old.slice(0, caret) + old.slice(caret + n) === now) {
+      return { at: caret, deleteGlyphs: [...old.slice(caret, caret + n)].length, insert: '' };
+    }
+  }
+  return null;
+}
 const PANEL_W = 248, PANEL_INK = '#F1E9DC', ACCENT = '#FFC27A';
 const MORSE_COLUMNS = 4, MORSE_ROWS = Math.ceil(26 / MORSE_COLUMNS);
 const morseGridHeight = (tile) => 44 + tile * MORSE_ROWS + 8 * (MORSE_ROWS - 1) + 76 + 24;
@@ -50,11 +68,29 @@ export class Editor {
   onFieldChange(value) {
     if (this.printing) { this.publish(); return; }
     const old = this.engine.fieldText();
-    if (value === old) return;
-    const diff = inputDiff(old, value);
+    if (value === old) { this.caretFromField(); return; }
+    const caret = this.field?.selectionStart ?? this.engine.caretOffset();
+    const diff = caretDiff(old, value, this.engine.caretOffset(), caret) || inputDiff(old, value);
+    const strike = this.engine.mode === CorrectionMode.STRIKE;
     const events = [];
-    for (let i = 0; i < diff.deleteGlyphs; i++) { const e = this.engine.backspace(); if (e) events.push(e); }
-    const print = this.typeWithHooks(diff.insert, events);
+    let print = null;
+    if (strike) {
+      if (!diff.insert && diff.deleteGlyphs > 0) {
+        const anchor = diff.at + Math.max(0, old.length - value.length);
+        this.engine.setCursor(this.engine.glyphIndexAt(Math.min(anchor, old.length)));
+        for (let i = 0; i < diff.deleteGlyphs; i++) { const ev = this.engine.backspace(); if (ev) events.push(ev); }
+      } else {
+        this.engine.setCursor(this.engine.glyphIndexAt(diff.at));
+        print = this.typeWithHooks(diff.insert, events);
+      }
+    } else {
+      this.engine.setCursor(this.engine.glyphIndexAt(diff.at));
+      for (let i = 0; i < diff.deleteGlyphs; i++) {
+        const ev = this.engine.deleteForward() || this.engine.backspace();
+        if (ev) events.push(ev);
+      }
+      print = this.typeWithHooks(diff.insert, events);
+    }
     if (events.length || diff.deleteGlyphs || diff.insert) this.mut++;
     this.publish({ stroke: events.length > 0 });
     // Holding backspace (or a word-delete) can erase many cells in one edit: one sound.
@@ -122,7 +158,83 @@ export class Editor {
     this.emit([ev.includes(E.LIMIT) ? E.LIMIT : E.RETURN]);
     this.changed();
   }
-  setCharsPerLine(chars) { this.engine.columns = chars; this.engine.bellColumn = bellFor(chars); }
+  setCharsPerLine(chars) {
+    this.engine.columns = chars;
+    this.engine.bellColumn = bellFor(chars);
+    if (this.stage?.g) {
+      this.engine.lineWidth = this.stage.g.textRight - this.stage.g.textLeft;
+      this.engine.cell = this.stage.g.cell;
+      this.engine.measure = (text, rtl) => this.stage.measureShaped(text, rtl);
+    }
+  }
+  caretFromField() {
+    const f = this.field; if (!f) return;
+    const at = f.selectionStart ?? this.engine.caretOffset();
+    const idx = this.engine.glyphIndexAt(at);
+    if (idx !== this.engine.cursor) { this.engine.setCursor(idx); this.mut++; this.publish(); }
+  }
+  placeCaret(offsetX, offsetY) {
+    if (!this.stage) return;
+    this.engine.setCursor(this.stage.hitTest(offsetX, offsetY));
+    this.mut++;
+    this.publish();
+    this.summonKeyboard();
+  }
+  moveCaret(kind) {
+    const e = this.engine;
+    const lay = e.layout();
+    if (kind === 'home') {
+      let i = e.cursor;
+      while (i > 0 && lay.rows[i - 1] === lay.cursorRow && e.glyphs[i - 1].c !== '\n') i--;
+      e.setCursor(i);
+    } else if (kind === 'end') {
+      let i = e.cursor;
+      const glyphs = e.glyphs;
+      while (i < glyphs.length && glyphs[i].c !== '\n' && (i >= glyphs.length || lay.rows[Math.min(i, glyphs.length - 1)] === lay.cursorRow)) {
+        if (glyphs[i].c === '\n') break;
+        if (lay.rows[i] !== lay.cursorRow) break;
+        i++;
+      }
+      e.setCursor(i);
+    } else if (kind === 'left' || kind === 'right') {
+      e.setCursor(this.visualStep(kind === 'left' ? -1 : 1));
+    } else if (kind === 'up' || kind === 'down') {
+      e.setCursor(this.verticalStep(kind === 'up' ? -1 : 1));
+    }
+    this.mut++;
+    this.publish();
+  }
+  visualStep(dir) {
+    const e = this.engine;
+    const lay = e.layout();
+    const glyphs = e.glyphs;
+    const x = lay.cursorX;
+    const row = lay.cursorRow;
+    let best = e.cursor, bestD = Infinity;
+    const consider = (cursor, cx, r) => {
+      if (r !== row) return;
+      const dx = cx - x;
+      if (dir < 0 && dx < -0.4 && -dx < bestD) { bestD = -dx; best = cursor; }
+      if (dir > 0 && dx > 0.4 && dx < bestD) { bestD = dx; best = cursor; }
+    };
+    consider(0, lay.rtlAt?.[0] ? lay.lineWidth : 0, 0);
+    for (let i = 0; i < glyphs.length; i++) {
+      if (glyphs[i].c === '\n') continue;
+      const rtl = !!lay.rtlAt[i];
+      consider(i, rtl ? lay.xs[i] + lay.ws[i] : lay.xs[i], lay.rows[i]);
+      consider(i + 1, rtl ? lay.xs[i] : lay.xs[i] + lay.ws[i], lay.rows[i]);
+    }
+    if (best === e.cursor) return Math.min(Math.max(e.cursor + (dir < 0 ? -1 : 1), 0), glyphs.length);
+    return best;
+  }
+  verticalStep(dir) {
+    const e = this.engine;
+    const lay = e.layout();
+    const target = lay.cursorRow + dir;
+    if (target < 0) return 0;
+    if (target >= lay.rowCount) return e.size;
+    return hitCursor(e.glyphs, lay, lay.cursorX, target);
+  }
 
   emit(events) {
     const s = this.settings;
@@ -251,8 +363,10 @@ export class Editor {
     const f = this.field;
     f.addEventListener('input', () => this.onFieldChange(f.value));
     f.addEventListener('keydown', (e) => {
-      if (e.key === 'Tab') { e.preventDefault(); this.onFieldChange(this.engine.fieldText() + ' '); return; }
-      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) { e.preventDefault(); return; }
+      if (e.key === 'Tab') { e.preventDefault(); this.engine.type(' '); this.mut++; this.publish({ stroke: true }); this.changed(); return; }
+      const move = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Home: 'home', End: 'end' }[e.key];
+      if (move) { e.preventDefault(); this.moveCaret(move); return; }
+      if (e.key === 'PageUp' || e.key === 'PageDown') { e.preventDefault(); return; }
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.shiftKey && !e.altKey) {
         const k = e.key.toLowerCase();
@@ -262,9 +376,9 @@ export class Editor {
       }
       if (mod && ['z', 'y', 'a', 'x'].includes(e.key.toLowerCase())) { e.preventDefault(); } // no undo / select-all on a typewriter
     });
-    const pin = () => { const n = f.value.length; if (f.selectionStart !== n || f.selectionEnd !== n) f.setSelectionRange(n, n); };
-    f.addEventListener('select', pin); f.addEventListener('click', pin); f.addEventListener('keyup', pin); f.addEventListener('focus', pin);
-    document.addEventListener('selectionchange', this._sel = () => { if (document.activeElement === f) pin(); });
+    const fromField = () => { if (document.activeElement === f && f.value === this.engine.fieldText()) this.caretFromField(); };
+    f.addEventListener('select', fromField); f.addEventListener('keyup', fromField); f.addEventListener('click', fromField);
+    document.addEventListener('selectionchange', this._sel = fromField);
     this.disposers.push(() => document.removeEventListener('selectionchange', this._sel));
     f.addEventListener('paste', () => { /* handled by the input event like any IME commit */ });
     // Chrome buttons must not steal focus from the typing field (on Android the IME stays up
@@ -290,12 +404,13 @@ export class Editor {
       if (Math.abs(e.clientY - down.y) > 6) { down.moved = true; clearTimeout(down.timer); }
       if (down.moved) { this.stage.dragBy(dy); down.last = e.clientY; }
     });
-    const up = () => {
+    const up = (ev) => {
       if (!down) return;
       clearTimeout(down.timer);
       if (!down.moved && !down.long) {
         if (!down.onCarriage && this.panel) { this.panel = null; this.renderChrome(); }
-        this.summonKeyboard();
+        if (!down.onCarriage && ev) this.placeCaret(ev.offsetX, ev.offsetY);
+        else this.summonKeyboard();
       }
       down = null;
     };
@@ -309,7 +424,7 @@ export class Editor {
     const f = this.field; if (!f) return;
     const text = this.engine.fieldText();
     if (f.value !== text) f.value = text;
-    const n = text.length;
+    const n = this.engine.caretOffset();
     if (document.activeElement === f && (f.selectionStart !== n || f.selectionEnd !== n)) f.setSelectionRange(n, n);
   }
 
@@ -371,15 +486,14 @@ export class Editor {
         this.stagePill('Box', 'inventory_2', 'back', false, () => this.app.back()),
         h('div', { class: 'spacer' }),
         h('div', { class: 'top-col' },
-          h('div', { class: 'row-center' }, share(21), h('div', { style: { width: '6px' } }), this.stagePill('Studio', 'workspace_premium', 'studio', false, () => this.app.go('studio'))),
+          h('div', { class: 'row-center' }, share(21)),
           h('div', { style: { height: '8px' } }), counter(11))));
     } else {
       this.chrome.append(h('div', { class: 'top-row', style: { padding: wide ? '26px 18px' : '10px 12px' } },
         this.stagePill('Box', 'inventory_2', 'back', wide, () => this.app.back()),
         h('div', { class: 'spacer' }),
         h('div', { class: 'top-col' },
-          this.stagePill('Studio', 'workspace_premium', 'studio', wide, () => this.app.go('studio')),
-          h('div', { style: { height: (wide ? 16 : 10) + 'px' } }), counter(wide ? 13 : 11),
+          counter(wide ? 13 : 11),
           h('div', { style: { height: hh * 0.05 + 'px' } }), share(wide ? 25 : 22))));
     }
     const lampToggle = () => this.app.store.updateSettings((x) => ({ lampOn: !x.lampOn }));
@@ -572,19 +686,16 @@ export class Editor {
   }
 
   openExport() {
-    const studio = this.settings.studio;
     const row = (title, sub, tag, fn) => h('button', { class: 'export-row', 'data-tag': tag, onClick: fn }, h('div', { class: 'export-title', text: title }), h('div', { class: 'export-sub', text: sub }));
-    const lock = studio ? '' : '  \u00B7 Studio';
     const body = h('div', { class: 'export-list' },
       row('Image', '4:5, for chats and posts', 'export_image', () => this.doExport({ image: ImageFormat.STANDARD })),
       row('Story', '9:16, Instagram Story size', 'export_story', () => this.doExport({ image: ImageFormat.STORY })),
-      ...Object.values(PaperSize).map((ps) => row(`PDF ${ps.label}${lock}`, 'Print-ready typed letter', `export_${ps.key}`, () => this.doExport({ paper: ps }))));
+      ...Object.values(PaperSize).map((ps) => row(`PDF ${ps.label}`, 'Print-ready typed letter', `export_${ps.key}`, () => this.doExport({ paper: ps }))));
     this.showDialog(dialog({ title: 'Share this note', tag: 'exportDialog', body, onDismiss: () => this.closeDialog(), buttons: [{ text: 'Close', onClick: () => this.closeDialog() }] }));
   }
 
   async doExport(choice) {
     this.closeDialog();
-    if (choice.paper && !this.settings.studio) { this.app.go('studio'); return; }
     this.saveNow();
     const glyphs = this.engine.glyphs;
     const stem = Title.fileStem(glyphs, this.noteId);
@@ -616,4 +727,3 @@ export class Editor {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export { FREE_ACTIVE_NOTES };

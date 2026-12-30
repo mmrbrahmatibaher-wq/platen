@@ -55,8 +55,9 @@ class MorseModeViewModelTest {
 
     /** Types like the IME does: the whole field with the new text appended. */
     private fun EditorViewModel.key(text: String) {
-        val t = state.value.field.text + text
-        onFieldChange(TextFieldValue(t, TextRange(t.length)))
+        val at = state.value.field.selection.min
+        val t = state.value.field.text.substring(0, at) + text + state.value.field.text.substring(at)
+        onFieldChange(TextFieldValue(t, TextRange(at + text.length)))
     }
 
     private fun EditorViewModel.page() = GlyphCodec.plainText(state.value.glyphs)
@@ -107,8 +108,9 @@ class MorseModeViewModelTest {
         val vm = newVm()
         vm.key("<morsecodx")
         // typewriter backspace, then type the right letter over the wrong one: an overstrike
-        val t = vm.state.value.field.text.dropLast(1)
-        vm.onFieldChange(TextFieldValue(t, TextRange(t.length)))
+        val at = vm.state.value.field.selection.min
+        val t = vm.state.value.field.text.removeRange(at - 1, at)
+        vm.onFieldChange(TextFieldValue(t, TextRange(at - 1)))
         vm.key("e>\n"); advanceUntilIdle()
         assertTrue(vm.state.value.glyphs.any { it.struck })
         assertEquals(MorseState.Off, vm.state.value.morse)

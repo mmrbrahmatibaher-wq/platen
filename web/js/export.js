@@ -19,10 +19,13 @@ export function layoutText(ctx, glyphs, seed, fontPx, width) {
   const titleLen = Title.length(glyphs);
   const fontOf = (title) => `${title ? 'bold ' : ''}${title ? fontPx * 1.08 : fontPx}px ${GLYPH_FONT}`;
   const widthCache = new Map();
-  const measure = (t, title) => {
-    const k = (title ? 'T' : 'N') + t;
+  const measure = (t, title, rtl = false) => {
+    const k = (title ? 'T' : 'N') + (rtl ? 'R' : 'L') + t;
     let w = widthCache.get(k);
-    if (w === undefined) { ctx.font = fontOf(title); w = ctx.measureText(t).width; widthCache.set(k, w); }
+    if (w === undefined) {
+      ctx.font = fontOf(title); ctx.direction = rtl ? 'rtl' : 'ltr';
+      w = ctx.measureText(t).width; widthCache.set(k, w);
+    }
     return w;
   };
   const paragraphs = [[]];
@@ -56,10 +59,10 @@ export function layoutText(ctx, glyphs, seed, fontPx, width) {
     const flush = () => { pushLine(line, rtl); line = []; x = 0; };
     for (const word of words) {
       const solid = word.filter((it) => !it.space);
-      const ww = solid.reduce((s, it) => s + measure(it.text, it.title), 0);
+      const ww = solid.length ? measure(solid.map((it) => it.text).join(''), solid[0].title, rtl) : 0;
       if (x > 0 && x + ww > width) flush();
       for (const it of word) {
-        const w = measure(it.text, it.title);
+        const w = measure(it.text, it.title, rtl);
         if (!it.space && x > 0 && x + w > width && ww > width) flush();
         line.push({ ...it, x, w });
         x += w;

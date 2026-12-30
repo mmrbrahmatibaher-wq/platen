@@ -88,7 +88,7 @@ fun NotesRoute(onOpen: (Long) -> Unit, onOpenSettings: () -> Unit, onOpenStudio:
             scope.launch {
                 when (val r = vm.create()) {
                     is CreateResult.Created -> onOpen(r.id)
-                    CreateResult.LimitReached -> limitDialog = true
+                    CreateResult.LimitReached -> Unit
                 }
             }
         },
@@ -97,16 +97,6 @@ fun NotesRoute(onOpen: (Long) -> Unit, onOpenSettings: () -> Unit, onOpenStudio:
         onOpenSettings = onOpenSettings,
         onOpenStudio = onOpenStudio,
     )
-    if (limitDialog) {
-        AlertDialog(
-            onDismissRequest = { limitDialog = false },
-            modifier = Modifier.testTag("limitDialog"),
-            title = { Text("Three sheets on the desk") },
-            text = { Text("The free version keeps ${NoteLimits.FREE_ACTIVE_NOTES} active notes. Finish or remove one, or open Studio for more.") },
-            confirmButton = { TextButton(onClick = { limitDialog = false; onOpenStudio() }) { Text("See Studio") } },
-            dismissButton = { TextButton(onClick = { limitDialog = false }) { Text("OK") } },
-        )
-    }
 }
 
 @Composable
@@ -132,26 +122,12 @@ fun NotesListScreen(
                         modifier = Modifier.height(40.dp),
                     )
                 }
-                Surface(
-                    onClick = onOpenStudio,
-                    shape = RoundedCornerShape(50),
-                    color = if (studio) palette.indicator else palette.card,
-                    contentColor = if (studio) palette.paper else palette.onBackground,
-                    modifier = Modifier.testTag("studioChip"),
-                ) {
-                    val count = notes?.size ?: 0
-                    Text(
-                        if (studio) "Studio" else "Free · $count/${NoteLimits.FREE_ACTIVE_NOTES}",
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    )
-                }
                 IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("settings")) {
                     Icon(Icons.Outlined.Settings, "Settings", tint = palette.onBackground)
                 }
             }
             Text(
-                "Short notes. Real keys. No going back.",
+                "Short notes. Real keys. Write anywhere.",
                 style = MaterialTheme.typography.bodyMedium, color = palette.muted,
                 modifier = Modifier.padding(horizontal = 22.dp),
             )

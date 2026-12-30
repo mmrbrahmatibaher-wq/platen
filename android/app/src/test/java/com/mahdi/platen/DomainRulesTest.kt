@@ -19,18 +19,11 @@ import kotlin.math.abs
 import kotlin.random.Random
 
 class DomainRulesTest {
-    @Test fun freeTierAllowsThreeNotes() {
+    @Test fun notesAreUnlimited() {
         assertTrue(NoteLimits.canCreate(0, studio = false))
-        assertTrue(NoteLimits.canCreate(2, studio = false))
-        assertFalse(NoteLimits.canCreate(3, studio = false))
-        assertFalse(NoteLimits.canCreate(10, studio = false))
-        assertEquals(1, NoteLimits.remaining(2, false))
-        assertEquals(0, NoteLimits.remaining(7, false))
-    }
-
-    @Test fun studioRemovesTheCap() {
-        assertTrue(NoteLimits.canCreate(3, studio = true))
-        assertTrue(NoteLimits.canCreate(10_000, studio = true))
+        assertTrue(NoteLimits.canCreate(3, studio = false))
+        assertTrue(NoteLimits.canCreate(10_000, studio = false))
+        assertEquals(Int.MAX_VALUE, NoteLimits.remaining(7, false))
     }
 
     @Test fun jitterIsStableAndBounded() {

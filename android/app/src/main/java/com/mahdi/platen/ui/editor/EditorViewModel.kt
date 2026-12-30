@@ -107,15 +107,34 @@ class EditorViewModel(
         if (printing) { publish(null); return }
         val old = s.field.text
         if (value.text == old) {
-            // Caret moves / composition changes only: keep the caret pinned at the end.
-            val pinned = value.copy(selection = TextRange(old.length))
-            if (pinned != s.field) _state.update { it.copy(field = pinned) }
+            val idx = engine.glyphIndexAt(value.selection.min)
+            if (idx != engine.cursor) {
+                engine.setCursor(idx)
+                publish(composition = value.composition)
+            } else if (value.composition != s.field.composition) {
+                _state.update { it.copy(field = value.copy(selection = TextRange(engine.caretOffset()))) }
+            }
             return
         }
-        val diff = InputDiff.diff(old, value.text)
+        val diff = caretDiff(old, value.text, engine.caretOffset(), value.selection.min) ?: InputDiff.diff(old, value.text)
+        val strike = engine.mode == com.mahdi.platen.domain.CorrectionMode.STRIKE
         val events = ArrayList<TypeEvent>()
-        repeat(diff.deleteGlyphs) { engine.backspace()?.let(events::add) }
-        val print = typeWithHooks(diff.insert, events)
+        val print: String?
+        if (strike) {
+            if (diff.insert.isEmpty() && diff.deleteGlyphs > 0) {
+                val anchor = diff.at + (old.length - value.text.length).coerceAtLeast(0)
+                engine.setCursor(engine.glyphIndexAt(anchor.coerceAtMost(old.length)))
+                repeat(diff.deleteGlyphs) { engine.backspace()?.let(events::add) }
+                print = null
+            } else {
+                engine.setCursor(engine.glyphIndexAt(diff.at))
+                print = typeWithHooks(diff.insert, events)
+            }
+        } else {
+            engine.setCursor(engine.glyphIndexAt(diff.at))
+            repeat(diff.deleteGlyphs) { (engine.deleteForward() ?: engine.backspace())?.let(events::add) }
+            print = typeWithHooks(diff.insert, events)
+        }
         val keepComposition = engine.fieldText() == value.text
         publish(composition = if (keepComposition) value.composition else null, stroke = events.isNotEmpty())
         // Holding backspace (or a word-delete) can erase many cells in one IME edit: one sound.
@@ -204,6 +223,18 @@ class EditorViewModel(
         engine.bellColumn = TypewriterEngine.bellFor(chars)
     }
 
+    fun setLineMetrics(lineWidth: Float, cell: Float, measure: (String, Boolean) -> Float) {
+        engine.lineWidth = lineWidth
+        engine.cell = cell
+        engine.measure = measure
+    }
+
+    fun placeCursor(index: Int) {
+        if (_state.value.loading || printing) return
+        engine.setCursor(index)
+        publish(null)
+    }
+
     fun updateSettings(transform: (Settings) -> Settings) {
         viewModelScope.launch { settingsRepo.update(transform) }
     }
@@ -232,7 +263,7 @@ class EditorViewModel(
                 activeCount = engine.activeCount,
                 cursor = engine.cursor,
                 strokes = if (stroke) it.strokes + 1 else it.strokes,
-                field = TextFieldValue(text, TextRange(text.length), composition?.takeIf { c -> c.max <= text.length }),
+                field = TextFieldValue(text, TextRange(engine.caretOffset()), composition?.takeIf { c -> c.max <= text.length }),
                 morse = morse.state,
                 printing = printing,
             )
@@ -248,7 +279,25 @@ class EditorViewModel(
         if (version == v) dirty = false
     }
 
-    private companion object { const val PRINT_LEAD_IN_MS = 220L }
+    private companion object {
+        const val PRINT_LEAD_IN_MS = 220L
+        /** When the caret explains the edit, use it. A plain text diff cannot tell an inserted space from a trailing one. */
+        fun caretDiff(old: String, now: String, prevCaret: Int, caret: Int): com.mahdi.platen.domain.EditDiff? {
+            if (now.length > old.length) {
+                val n = now.length - old.length
+                val at = caret - n
+                if (at == prevCaret && at >= 0 && now.removeRange(at, caret) == old) {
+                    return com.mahdi.platen.domain.EditDiff(0, now.substring(at, caret), at)
+                }
+            } else if (now.length < old.length) {
+                val n = old.length - now.length
+                if (caret + n <= old.length && old.removeRange(caret, caret + n) == now) {
+                    return com.mahdi.platen.domain.EditDiff(com.mahdi.platen.domain.Graphemes.count(old.substring(caret, caret + n)), "", caret)
+                }
+            }
+            return null
+        }
+    }
 
     override fun onCleared() {
         val empty = engine.size == 0 && !_state.value.missing && !_state.value.loading

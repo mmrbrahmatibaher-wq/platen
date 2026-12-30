@@ -17,6 +17,13 @@ import com.mahdi.platen.data.PaperTheme
 /** Special Elite (Apache 2.0, Astigmatic): a worn, inked typewriter face for the sheet and titles. */
 val SpecialElite = FontFamily(Font(R.font.special_elite, FontWeight.Normal))
 
+/** Sheet face: Special Elite for Latin, Noto Naskh Arabic for Persian/Arabic, Noto Sans for other scripts. */
+val SheetFont = FontFamily(
+    Font(R.font.special_elite, FontWeight.Normal),
+    Font(R.font.noto_naskh_arabic, FontWeight.Normal),
+    Font(R.font.noto_sans, FontWeight.Normal),
+)
+
 /** Courier Prime (SIL OFL), for small UI text. Glyphs it lacks (e.g. Persian) fall back to the system fonts. */
 val CourierPrime = FontFamily(
     Font(R.font.courier_prime_regular, FontWeight.Normal),

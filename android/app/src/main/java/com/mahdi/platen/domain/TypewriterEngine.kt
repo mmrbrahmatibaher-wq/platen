@@ -25,7 +25,12 @@ class TypewriterEngine(
     /** Column at which the margin bell rings; 0 = off. Defaults to 85 % of [columns]. */
     var bellColumn: Int = 0
 
-    /** Index of the next cell to strike (0..size). Always on the last line. */
+    /** Shaped-width measurer and line width, set by the stage. Null keeps the cell grid. */
+    var measure: ((String, Boolean) -> Float)? = null
+    var lineWidth: Float = 0f
+    var cell: Float = 1f
+
+    /** Index of the next cell to strike (0..size). */
     var cursor: Int = 0
         private set
 
@@ -42,31 +47,65 @@ class TypewriterEngine(
         cursor = list.size
     }
 
+    fun setCursor(index: Int) { cursor = index.coerceIn(0, list.size) }
+
     private fun lineStart(): Int {
-        for (i in list.indices.reversed()) if (list[i].isNewline) return i + 1
+        for (i in cursor - 1 downTo 0) if (list[i].isNewline) return i + 1
         return 0
+    }
+
+    private fun lineEnd(): Int {
+        for (i in cursor until list.size) if (list[i].isNewline) return i
+        return list.size
     }
 
     /** Glyphs between the start of the current line and the carriage. */
     fun column(): Int = cursor - lineStart()
 
-    /** Mirror for the hidden IME field: what sits left of the carriage (overstrikes as typed). */
+    /** Full readable text of the sheet (overstrikes read as the key typed on top). */
     fun fieldText(): String = buildString {
-        for (i in 0 until cursor) {
-            val g = list[i]
-            append(if (g.struck && g.over != null) g.over else g.text)
-        }
+        for (g in list) append(if (g.struck && g.over != null) g.over else g.text)
     }
 
     /** Kept for callers that want the readable text of the sheet. */
     fun activeText(): String = fieldText()
 
-    fun layout(): SheetLayout = SheetLayout.of(list, columns, cursor)
+    fun caretOffset(): Int {
+        var n = 0
+        for (i in 0 until cursor) {
+            val g = list[i]
+            n += (if (g.struck && g.over != null) g.over else g.text).length
+        }
+        return n
+    }
 
-    /** Carriage column on its wrapped row; only the current paragraph needs laying out. */
-    fun lineCursorCol(): Int {
-        val ls = lineStart()
-        return SheetLayout.of(list.subList(ls, list.size), columns, cursor - ls).cursorCol
+    fun glyphIndexAt(offset: Int): Int {
+        var n = 0
+        val target = offset.coerceAtLeast(0)
+        for (i in list.indices) {
+            if (n >= target) return i
+            val g = list[i]
+            n += (if (g.struck && g.over != null) g.over else g.text).length
+        }
+        return list.size
+    }
+
+    fun layout(): SheetLayout =
+        if (measure != null && lineWidth > 0f) SheetLayout.of(list, columns, cursor, lineWidth, cell, measure)
+        else SheetLayout.of(list, columns, cursor)
+
+    fun lineCursorCol(): Int = layout().cursorCol
+
+    fun lineProgress(): Float {
+        val lay = layout()
+        val span = if (lay.lineWidth > 0f) lay.lineWidth else columns.toFloat()
+        if (span <= 0f) return 0f
+        val rtl = when {
+            cursor < list.size -> lay.rtlAt[cursor]
+            cursor > 0 && !list[cursor - 1].isNewline -> lay.rtlAt[cursor - 1]
+            else -> false
+        }
+        return if (rtl) (span - lay.cursorX) / span else lay.cursorX / span
     }
 
     private fun effectiveBell(): Int = if (bellColumn > 0) bellColumn else 0
@@ -79,12 +118,14 @@ class TypewriterEngine(
             val clean = sanitize(cluster) ?: continue
             if (clean == "\n") {
                 if (list.size >= limit) { events += TypeEvent.LIMIT; break }
-                list += Glyph("\n"); cursor = list.size
+                list.add(cursor, Glyph("\n")); cursor++
                 events += TypeEvent.RETURN
                 continue
             }
-            val before = if (effectiveBell() > 0) lineCursorCol() else 0
-            if (cursor < list.size) {
+            val beforeCol = lineCursorCol()
+            val beforeProgress = lineProgress()
+            val insert = mode == CorrectionMode.DELETE || cursor >= list.size
+            if (!insert && cursor < list.size) {
                 val g = list[cursor]
                 events += when {
                     clean == " " -> TypeEvent.SPACE                        // space just advances
@@ -95,21 +136,24 @@ class TypewriterEngine(
                 cursor++
             } else {
                 // A mark / modifier arriving on its own (IME composing) belongs to the previous glyph.
-                val last = list.lastOrNull()
-                if (last != null && !last.struck && !last.isNewline &&
-                    Graphemes.split(last.text + clean).size == 1
+                val prev = if (cursor > 0) list[cursor - 1] else null
+                if (prev != null && !prev.struck && !prev.isNewline &&
+                    Graphemes.split(prev.text + clean).size == 1
                 ) {
-                    list[list.lastIndex] = last.copy(text = last.text + clean)
+                    list[cursor - 1] = prev.copy(text = prev.text + clean)
                     continue
                 }
                 if (list.size >= limit) { events += TypeEvent.LIMIT; break }
-                list += Glyph(clean); cursor = list.size
+                list.add(cursor, Glyph(clean)); cursor++
                 events += if (clean == " ") TypeEvent.SPACE else TypeEvent.KEY
             }
             val bell = effectiveBell()
-            if (bell > 0) {
+            if (measure != null && lineWidth > 0f && columns >= 12) {
+                val after = lineProgress()
+                if (beforeProgress < MARGIN_SHARE && after >= MARGIN_SHARE) events += TypeEvent.BELL
+            } else if (bell > 0) {
                 val after = lineCursorCol()
-                if (before < bell && after >= bell) events += TypeEvent.BELL
+                if (beforeCol < bell && after >= bell) events += TypeEvent.BELL
             }
         }
         return events
@@ -119,6 +163,12 @@ class TypewriterEngine(
      * Typewriter mode: steps the carriage back one cell (BACKSPACE), or null at the left margin.
      * DELETE mode: removes the cell left of the carriage (a newline too, un-feeding the paper).
      */
+    fun deleteForward(): TypeEvent? {
+        if (cursor >= list.size) return null
+        list.removeAt(cursor)
+        return TypeEvent.ERASE
+    }
+
     fun backspace(): TypeEvent? {
         if (mode == CorrectionMode.DELETE) {
             if (cursor == 0) return null
@@ -144,12 +194,13 @@ class TypewriterEngine(
     }
 
     /** Visible text of the line the carriage is on. */
-    fun currentLine(): String = buildString { for (i in lineStart() until list.size) append(visible(list[i])) }
+    fun currentLine(): String = buildString { for (i in lineStart() until lineEnd()) append(visible(list[i])) }
 
     private fun visible(g: Glyph): String = if (g.struck) OVERSTRIKE else g.text
 
-    /** Moves the carriage back to the end of the typed text on the current line. */
-    fun toLineEnd() { cursor = list.size }
+    /** Moves the carriage to the end of the current line. */
+    fun toLineEnd() { cursor = lineEnd() }
+    fun toLineStart() { cursor = lineStart() }
 
     /** Drops control characters and lone surrogates; returns null if nothing typeable is left. */
     private fun sanitize(cluster: String): String? {

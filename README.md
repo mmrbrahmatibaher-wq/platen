@@ -2,11 +2,11 @@
 
 # platen
 
-**Short notes. Real keys. No going back.**
+**Short notes. Real keys. Write anywhere.**
 
-A typewriter for your phone and your browser: one sheet, 3,000 characters, real CC0 typewriter
-sounds, and no undo. Available as an **Android app (APK)** and as a **web app** (plain HTML/CSS/JS)
-that look and work the same.
+A typewriter for your phone, your browser and Windows: one sheet, 3,000 characters, real CC0 typewriter
+sounds. Available as an **Android app (APK)**, a **web app** (plain HTML/CSS/JS) and a **Windows app**
+that look and work the same. The app is free: unlimited notes and PDF export, with no purchase.
 
 [English](#english) · [فارسی](#فارسی)
 
@@ -16,16 +16,16 @@ that look and work the same.
 
 ## Languages & tech stack · زبان‌ها و تکنولوژی‌ها
 
-| | Android app (`android/`) | Web app (`web/`) |
-|---|---|---|
-| Main language · زبان اصلی | **Kotlin** | **JavaScript** (ES modules, no framework) |
-| UI · رابط کاربری | Jetpack Compose + Material 3 | **HTML5** + **CSS3** + Canvas 2D |
-| Build · ساخت | Gradle (Kotlin DSL, `.kts`) | None, static files · بدون نیاز به ساخت |
-| Config/resources · تنظیمات و منابع | XML (`AndroidManifest.xml`, `res/`) | JSON (`manifest.webmanifest`, `package.json`) |
-| Storage · ذخیره‌سازی | Room (SQLite) + DataStore | `localStorage` |
-| Sound · صدا | Android SoundPool | Web Audio API |
-| Tests · تست | JUnit + Robolectric (165 tests) | `node --test` (52 tests) |
-| Tooling scripts · اسکریپت‌های کمکی | Python (sound processing, asset rendering) | YAML (GitHub Actions → Pages) |
+| | Android app (`android/`) | Web app (`web/`) | Windows app (`windows/`) |
+|---|---|---|---|
+| Main language · زبان اصلی | **Kotlin** | **JavaScript** (ES modules, no framework) | **JavaScript** (Electron shell around the web app) |
+| UI · رابط کاربری | Jetpack Compose + Material 3 | **HTML5** + **CSS3** + Canvas 2D | Same web UI in a desktop window |
+| Build · ساخت | Gradle (Kotlin DSL, `.kts`) | None, static files · بدون نیاز به ساخت | `windows/build-portable.sh` (portable zip) |
+| Config/resources · تنظیمات و منابع | XML (`AndroidManifest.xml`, `res/`) | JSON (`manifest.webmanifest`, `package.json`) | `windows/package.json` |
+| Storage · ذخیره‌سازی | Room (SQLite) + DataStore | `localStorage` | `localStorage` in the app profile |
+| Sound · صدا | Android SoundPool | Web Audio API | Web Audio API |
+| Tests · تست | JUnit + Robolectric | `node --test` | Same web tests; the shell serves those files offline |
+| Tooling scripts · اسکریپت‌های کمکی | Python (sound processing, asset rendering) | YAML (GitHub Actions → Pages) | Bash (portable Windows zip) |
 
 ## Downloads · فایل‌های zip
 
@@ -33,7 +33,8 @@ that look and work the same.
 |---|---|---|
 | `platen-repo.zip` | The **whole repository**: `android/` source + `web/` source + README, CHANGELOG, LICENSE, screenshots, GitHub Actions workflow · کل مخزن: سورس اندروید و وب، مستندات، اسکرین‌شات‌ها و workflow | Push to GitHub or build the APK yourself · برای گذاشتن روی گیت‌هاب یا ساختن APK |
 | `platen-web.zip` | **Only the web app** (`index.html`, `css/`, `js/`, `assets/`, tests), ready to serve · فقط نسخه‌ی وب، آماده‌ی اجرا | Upload to any static host or open locally · برای آپلود روی هر هاست یا اجرای مستقیم |
-| `Platen-3.2.apk` | The signed, installable Android app · اپ اندروید امضاشده | Install on a phone · برای نصب روی گوشی |
+| `Platen-4.0.apk` | The installable Android app · اپ اندروید قابل نصب | Install on a phone · برای نصب روی گوشی |
+| `Platen-4.0-windows.zip` | Portable Windows 10/11 x64 app (`Platen.exe`), no extra install · نسخه‌ی قابل حمل ویندوز | Unzip and run `Platen.exe` · از حالت فشرده خارج کن و اجرا کن |
 
 ---
 
@@ -53,9 +54,10 @@ that look and work the same.
 
 ### What is Platen?
 Platen turns writing back into typing. Every key strikes the paper with a real typewriter sound,
-the carriage steps along the rod, and the bell rings near the margin. There is no cursor to move,
-no selection, and no undo. You can erase the last letters with Backspace (or switch to
-the classic overstrike ■), and when the sheet is full (3,000 characters) the note is done.
+the carriage steps along the rod, and the bell rings near the margin.
+Tap or click any letter, or use the arrow keys and Home/End, to move the caret and edit there.
+You can erase with Backspace (or switch to the classic overstrike ■), and when the sheet is full
+(3,000 characters) the note is done.
 Notes are kept in your **Box**.
 
 The Android app (Kotlin + Jetpack Compose) and the web app (vanilla JavaScript + Canvas 2D)
@@ -78,15 +80,19 @@ port of the Kotlin domain code and is covered by tests that mirror the Kotlin te
 - **Night lamp**: a desk lamp over the carriage, with sliders for warmth, intensity and beam width.
 - **Themes**: Cream, Mint, Charcoal and Garden paper and machine.
 - **Writing prompts**: 120 first lines ("Need a first line?").
-- **Box**: all notes with title, preview, date and character count. The free plan allows three notes.
-- **Studio**: unlimited notes plus PDF export. It's a local demo unlock, with no payments in either version.
-- **Export**: Image (4:5, 1080×1350), Story (9:16, 1080×1920) and PDF (A4, US Letter, A5).
+- **Box**: all notes with title, preview, date and character count. Notes are unlimited.
+- **Export**: Image (4:5, 1080×1350), Story (9:16, 1080×1920) and PDF (A4, US Letter, A5), for everyone.
+- **Free**: no purchase, price, or upgrade screen.
 - **Layouts**: landscape with a vertical toolbar on the right; portrait with a cream pill under the rod.
-- **Languages**: any script your keyboard can type, including Persian/Arabic (right-to-left), emoji and combining marks.
+- **Languages**: any script your keyboard can type. Lines fill the sheet up to the far margin. Persian/Arabic is right-to-left with joined letters and ZWNJ half-spaces; mixed text, CJK, Cyrillic, Indic scripts, emoji and combining marks are supported.
 
 ### Screenshots
 
-| Android 3.2 | Web |
+| Persian, caret mid-text | Desktop layout |
+|---|---|
+| <img src="docs/screenshots/web_persian_caret.png" width="420" alt="Persian text filling the line, caret in the middle"> | <img src="docs/screenshots/web_desktop_4.png" width="420" alt="Desktop layout with an English line reaching the margin"> |
+
+| Android | Web |
 |---|---|
 | <img src="docs/screenshots/android_title.png" width="420"> | <img src="docs/screenshots/web_title.png" width="420"> |
 | <img src="docs/screenshots/android_landscape_morse.png" width="420"> | <img src="docs/screenshots/web_landscape_morse.png" width="420"> |
@@ -134,7 +140,7 @@ Side-by-side comparisons (same note and seed, rendered by each platform) are in
 ### Android app
 
 #### Download
-APK files are **not** committed to git. Download `Platen-3.2.apk` from the
+APK files are **not** committed to git. Download `Platen-4.0.apk` from the
 [**Releases**](../../releases) page of this repository.
 
 #### Install the APK
@@ -142,7 +148,7 @@ APK files are **not** committed to git. Download `Platen-3.2.apk` from the
 2. Open it; when Android asks, allow *Install unknown apps* for your browser or file manager.
 3. Tap **Install**. Requires Android 8.0 (API 26) or newer.
 
-With a computer: `adb install -r Platen-3.2.apk`.
+With a computer: `adb install -r Platen-4.0.apk`.
 
 #### Requirements to build
 - JDK 17
@@ -193,7 +199,7 @@ Keep a backup: updates must be signed with the same key.
   - `Strike`: the choreography timeline;
   - `GlyphJitter`: deterministic per-note ink;
   - `Morse`, `NoteTitle`, `NoteLimits`, `Prompts`.
-- **Data**: Room stores notes (glyphs serialised by `GlyphCodec`); DataStore stores settings and Studio.
+- **Data**: Room stores notes (glyphs serialised by `GlyphCodec`); DataStore stores settings.
 - **Audio**: `SoundManager` on `SoundPool`, with pitch and volume randomisation and an impact delay.
 - **Export**: `NoteExporter` renders bitmaps and uses `PdfDocument` (text-based pages).
 - **DI**: a small manual `AppContainer`.
@@ -209,6 +215,9 @@ Keep a backup: updates must be signed with the same key.
 - screenshot tests that render the stage.
 
 ---
+
+### Windows app
+Unzip `Platen-4.0-windows.zip` and run `Platen.exe`. It needs no installer and no extra runtime. Notes stay on that PC. The same shortcuts as the web app work, including arrows, Home and End.
 
 ### Web app
 
@@ -270,7 +279,7 @@ you want to keep.
 | `js/stage/anim.js` | Compose-style tweens and springs (FastOutSlowIn, spring stiffness/damping) |
 | `js/stage/stage.js` | the canvas stage (paper, drum, rod, carriage, LEDs, charms, lamp) |
 | `js/ui/editor.js` | the editor: view-model logic, toolbar, panels, Morse chart, dialogs, input |
-| `js/app.js` | routing (`#/`, `#/note/ID`, `#/settings`, `#/studio`), Box, Settings, Studio |
+| `js/app.js` | routing (`#/`, `#/note/ID`, `#/settings`), Box, Settings |
 | `js/audio.js` | Web Audio player with the Android sound mix |
 | `js/store.js` | `localStorage` repository with the 3-free-notes rule |
 | `js/export.js` | PNG export and a small built-in PDF writer (no library) |
@@ -313,7 +322,8 @@ its code. ˄ collapses the chart to a small pill, and × hides it.
 | Back to the Box | Ctrl/⌘ + Shift + O, or Esc | back |
 | Close a dialog or panel | Esc | tap outside / back |
 | Reread earlier lines | drag the paper up/down | drag the paper |
-| Arrow keys, undo, select-all | disabled (it's a typewriter) | — |
+| Move the caret | click the sheet, arrow keys, Home/End | tap the sheet, including past the end of a line or below the text |
+| Arrow keys | Left/Right/Up/Down move the caret; Home/End go to the line edges | — |
 
 ---
 
@@ -327,6 +337,7 @@ its code. ˄ collapses the chart to a small pill, and × hides it.
   [android/CREDITS.md](android/CREDITS.md). No sound was taken from any other app or video.
 - **Fonts**:
   - **Special Elite** © Astigmatic, Apache License 2.0;
+  - **Noto Naskh Arabic** and **Noto Sans** © Google, SIL Open Font License 1.1;
   - **Courier Prime** © Alan Dague-Greene, SIL Open Font License 1.1.
 
   The licence texts are in `android/licenses/` and `web/assets/fonts/`.
@@ -357,13 +368,14 @@ Then create a release (**Releases → Draft a new release**, tag `v3.2`) and att
 
 ### پلاتن چیه؟
 پلاتن نوشتن رو دوباره به تایپ کردن برمی‌گردونه. هر کلید با صدای واقعی ماشین تحریر به کاغذ ضربه می‌زنه،
-کالسکه روی میله جلو می‌ره و نزدیک حاشیه زنگ می‌خوره. نه مکان‌نما رو می‌شه جابه‌جا کرد، نه انتخاب متن هست
-و نه Undo. با Backspace می‌تونی آخرین حروف رو پاک کنی (یا حالت کلاسیک «رو‌نویسی» ■ رو روشن کنی).
+کالسکه روی میله جلو می‌ره و نزدیک حاشیه زنگ می‌خوره. می‌تونی روی هر حرف بزنی یا با کلیدهای جهت و Home/End مکان‌نما رو جابه‌جا کنی و همان‌جا بنویسی.
+با Backspace پاک می‌کنی (یا حالت کلاسیک «رو‌نویسی» ■ رو روشن می‌کنی).
 هر برگه ۳٬۰۰۰ کاراکتر جا داره و یادداشت‌ها توی **Box** نگه داشته می‌شن.
 
-این مخزن دو نسخه داره که ظاهر و کارکردشون یکیه:
+این مخزن سه نسخه داره که ظاهر و کارکردشون یکیه:
 - **اپ اندروید** (Kotlin + Jetpack Compose)؛
-- **نسخه‌ی تحت وب** (HTML + CSS + JavaScript ساده، بدون فریم‌ورک و بدون مرحله‌ی build).
+- **نسخه‌ی تحت وب** (HTML + CSS + JavaScript ساده، بدون فریم‌ورک و بدون مرحله‌ی build)؛
+- **اپ ویندوز** (همان نسخه‌ی وب، آفلاین، برای ویندوز ۱۰ و ۱۱).
 
 موتور نسخه‌ی وب ترجمه‌ی وفادار کد Kotlin هست و تست‌هاش هم آینه‌ی تست‌های Kotlin هستن.
 
@@ -385,8 +397,8 @@ Then create a release (**Releases → Draft a new release**, tag `v3.2`) and att
 - **چراغ شب**: چراغ مطالعه روی کالسکه، با تنظیم گرمی نور، شدت و پهنای پرتو.
 - **تم‌ها**: Cream، Mint، Charcoal و Garden.
 - **۱۲۰ جمله‌ی شروع**: «Need a first line?».
-- **Box**: فهرست یادداشت‌ها با عنوان، پیش‌نمایش، تاریخ و تعداد کاراکتر. در نسخه‌ی رایگان سه یادداشت می‌شه داشت.
-- **Studio**: یادداشت نامحدود و خروجی PDF. این فقط یک باز کردن نمایشی و محلیه و هیچ پرداختی در کار نیست.
+- **Box**: فهرست یادداشت‌ها با عنوان، پیش‌نمایش، تاریخ و تعداد کاراکتر. تعداد یادداشت‌ها محدود نیست.
+- **رایگان**: هیچ خرید، قیمت یا صفحه‌ی ارتقا وجود نداره. خروجی PDF برای همه فعاله.
 - **خروجی**:
   - تصویر ۴:۵ (۱۰۸۰×۱۳۵۰)؛
   - استوری ۹:۱۶ (۱۰۸۰×۱۹۲۰)؛
@@ -399,12 +411,12 @@ Then create a release (**Releases → Draft a new release**, tag `v3.2`) and att
 ### اپ اندروید
 
 #### دانلود و نصب
-فایل APK داخل git نیست. `Platen-3.2.apk` رو از صفحه‌ی [**Releases**](../../releases) دانلود کن و بعد:
+فایل APK داخل git نیست. `Platen-4.0.apk` رو از صفحه‌ی [**Releases**](../../releases) دانلود کن و بعد:
 1. فایل رو روی گوشی باز کن.
 2. اگه اندروید پرسید، اجازه‌ی «نصب برنامه‌های ناشناس» رو برای مرورگر یا فایل‌منیجر بده.
 3. **Install** رو بزن. حداقل اندروید ۸ (API 26) لازمه.
 
-با کامپیوتر: `adb install -r Platen-3.2.apk`
+با کامپیوتر: `adb install -r Platen-4.0.apk`
 
 #### پیش‌نیازهای ساخت
 - JDK 17

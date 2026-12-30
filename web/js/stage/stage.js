@@ -4,14 +4,14 @@
 // carriage steps), Return with a springy slam, LEDs, blink, review drag and the night lamp.
 import { stageGeometry } from './geometry.js';
 import { AnimValue, FrameClock, tween, spring, FastOutSlowIn, LinearOutSlowIn } from './anim.js';
-import { sheetLayout } from '../engine/layout.js';
-import { nearMargin } from '../engine/engine.js';
+import { sheetLayout, hitCursor } from '../engine/layout.js';
+import { nearMargin, MARGIN_SHARE } from '../engine/engine.js';
 import * as Strike from '../engine/strike.js';
 import * as Jitter from '../engine/jitter.js';
 import * as Title from '../engine/title.js';
 import { rgba, lerpColor, PORTRAIT_VOID } from '../palette.js';
 
-export const GLYPH_FONT = '"Special Elite", Tahoma, "Noto Naskh Arabic", "Noto Sans Arabic", "Segoe UI", sans-serif';
+export const GLYPH_FONT = '"Special Elite", "Noto Naskh Arabic", "Noto Sans", "Noto Sans Arabic", sans-serif';
 const ASCENT = 1440 / 2048; // Special Elite hhea ascent: Compose's firstBaseline for a one-line layout
 const PLACEHOLDER = 'Begin here.';
 const RTL_RE = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]|\uD802[\uDC00-\uDFFF]|\uD83A[\uDC00-\uDFFF]/;
@@ -173,7 +173,7 @@ export class TypewriterStage {
     const k = keyed ? Strike.struckCell(prev.glyphs, prev.cursor, next.glyphs, next.cursor) : -1;
     if (k < 0) {
       // No hammer blow: space, Return, erase, paste, load. The carriage just moves.
-      const returned = sheetLayout(prev.glyphs, g.columns, prev.cursor).cursorRow !== sheetLayout(next.glyphs, g.columns, next.cursor).cursorRow;
+      const returned = this._layout(prev).cursorRow !== sheetLayout(next.glyphs, g.columns, next.cursor, this._layoutOpts()).cursorRow;
       this._setShown(next);
       if (this.lever.value !== 0) this.lever.animateTo(0, tween(60));
       const x = this._cursorX(next.glyphs, next.cursor);
@@ -214,44 +214,72 @@ export class TypewriterStage {
   // ----------------------------------------------------------------------------- review drag
   dragBy(dy) {
     const lay = this._layout(this.shown);
-    this.review = Math.min(Math.max(0, this.review + dy), Math.max(0, lay.cursorRow * this.g.lineHeight));
+    const maxReview = Math.max(0, (lay.rowCount - 1) * this.g.lineHeight);
+    this.review = Math.min(Math.max(-maxReview, this.review + dy), maxReview);
     this.reviewAnim.animateTo(this.review, tween(200));
   }
 
   // ------------------------------------------------------------------------------- helpers
+  _layoutOpts() {
+    const g = this.g;
+    return { lineWidth: g.textRight - g.textLeft, cell: g.cell, measure: (text, rtl) => this.measureShaped(text, rtl) };
+  }
   _layout(v) {
-    if (!this.g) return { cursorRow: 0, cursorCol: 0, rows: [], cols: [], widths: [] };
-    if (v._lay && v._layCols === this.g.columns) return v._lay;
-    v._lay = sheetLayout(v.glyphs, this.g.columns, v.cursor);
-    v._layCols = this.g.columns;
+    if (!this.g) return { cursorRow: 0, cursorCol: 0, cursorX: 0, rows: [], cols: [], widths: [], xs: [], ws: [], rtlAt: [], rowCount: 1, lineWidth: 1 };
+    const key = `${this.g.columns}|${this.g.fontPx}|${this.g.cell}`;
+    if (v._lay && v._layKey === key) return v._lay;
+    v._lay = sheetLayout(v.glyphs, this.g.columns, v.cursor, this._layoutOpts());
+    v._layKey = key;
     return v._lay;
   }
   _font(px = this.g.fontPx) { return `${px}px ${GLYPH_FONT}`; }
-  measure(t) {
-    let w = this.measureCache.get(t);
+  measure(t) { return this.measureShaped(t, false); }
+  measureShaped(t, rtl) {
+    const key = (rtl ? 'R|' : 'L|') + this.g.fontPx + '|' + t;
+    let w = this.measureCache.get(key);
     if (w === undefined) {
-      const c = this.ctx; c.save(); c.font = this._font(); c.direction = 'ltr'; w = c.measureText(t).width; c.restore();
-      this.measureCache.set(t, w);
+      const c = this.ctx; c.save(); c.font = this._font(); c.direction = rtl ? 'rtl' : 'ltr';
+      w = c.measureText(t).width; c.restore();
+      this.measureCache.set(key, w);
     }
     return w;
   }
-  measureRtl(s) { const c = this.ctx; c.save(); c.font = this._font(); c.direction = 'rtl'; const w = c.measureText(s).width; c.restore(); return w; }
+  measureRtl(s) { return this.measureShaped(s, true); }
 
-  _cursorX(glyphs, cursor, lay = sheetLayout(glyphs, this.g.columns, cursor)) {
+  _cellLine(lay, cursor, glyphs) {
+    const i = cursor < glyphs.length ? cursor : cursor - 1;
+    if (i < 0 || !lay.ws) return true;
+    if (lay.rtlAt && lay.rtlAt[i]) return false;
+    return Math.abs((lay.ws[i] || 0) - (lay.widths[i] || 1) * this.g.cell) < 0.05;
+  }
+  _cursorX(glyphs, cursor, lay = this._layout({ glyphs, cursor })) {
     const g = this.g;
-    const rtl = rtlParagraphs(glyphs);
-    let rowRtl = false;
-    if (cursor < glyphs.length) rowRtl = rtl[cursor];
-    else if (cursor > 0 && glyphs[cursor - 1].c !== '\n') rowRtl = rtl[cursor - 1];
-    if (!rowRtl) return g.cellCenterX(lay.cursorCol);
-    let sb = '';
-    for (let i = 0; i < Math.min(cursor, glyphs.length); i++) if (lay.rows[i] === lay.cursorRow && glyphs[i].c !== '\n') sb += glyphs[i].c;
-    const w = sb ? this.measureRtl(sb) : 0;
-    return Math.max(g.textRight - w - g.cell / 2, g.textLeft);
+    const x = g.textLeft + (lay.cursorX || 0);
+    if (this._cellLine(lay, cursor, glyphs)) return x + g.cell / 2;
+    return x;
+  }
+
+  /** Cursor index for a tap on the sheet, in canvas CSS pixels. */
+  hitTest(offsetX, offsetY) {
+    if (!this.g) return this.shown.cursor;
+    const lay = this._layout(this.shown);
+    const row = Math.round(lay.cursorRow + (offsetY - this.g.baseline - this.reviewAnim.value) / this.g.lineHeight);
+    if (row >= lay.rowCount || offsetY > this.g.baseline + this.g.lineHeight * 0.7 && lay.cursorRow === lay.rowCount - 1 && row >= lay.rowCount) return this.shown.glyphs.length;
+    if (offsetY > this.g.baseline + this.reviewAnim.value + (lay.rowCount - 1 - lay.cursorRow) * this.g.lineHeight + this.g.lineHeight * 0.55) return this.shown.glyphs.length;
+    return hitCursor(this.shown.glyphs, lay, offsetX - this.g.textLeft, row);
   }
 
   get targetX() { return this._cursorX(this.shown.glyphs, this.shown.cursor, this._layout(this.shown)); }
-  get near() { return this.g ? nearMargin(this._layout(this.shown).cursorCol, this.g.columns) : false; }
+  get near() {
+    if (!this.g) return false;
+    const lay = this._layout(this.shown);
+    if (!this._cellLine(lay, this.shown.cursor, this.shown.glyphs) && this.g.columns >= 12) {
+      const rtl = lay.rtlAt && (this.shown.cursor < this.shown.glyphs.length ? lay.rtlAt[this.shown.cursor] : this.shown.cursor > 0 && lay.rtlAt[this.shown.cursor - 1]);
+      const progress = rtl ? (lay.lineWidth - lay.cursorX) / lay.lineWidth : lay.cursorX / lay.lineWidth;
+      return progress >= MARGIN_SHARE;
+    }
+    return nearMargin(lay.cursorCol, this.g.columns);
+  }
   /** Test hook, like the composable's "strikeState" semantics node. */
   get strikeState() { return { inked: readableText(this.shown.glyphs), lever: this.lever.value, carX: this.carX.value, near: this.near, busy: this.busy }; }
 
@@ -475,11 +503,11 @@ export class TypewriterStage {
       const r = layout.rows[i];
       const pr = rowOf(r);
       if (!pr) continue;
-      if (rtl[i]) { if (!rtlRows.has(r)) rtlRows.set(r, []); rtlRows.get(r).push(gl); continue; }
+      if (rtl[i]) { if (!rtlRows.has(r)) rtlRows.set(r, []); rtlRows.get(r).push({ gl, i }); continue; }
       if (gl.c === ' ' && !gl.s) continue;
       const base = pr.baseline;
-      const cellX = g.textLeft + layout.cols[i] * g.cell;
-      const cellW = layout.widths[i] * g.cell;
+      const cellX = g.textLeft + (layout.xs ? layout.xs[i] : layout.cols[i] * g.cell);
+      const cellW = layout.ws ? layout.ws[i] : layout.widths[i] * g.cell;
       const title = i < titleLen;
       const a = (title ? 1 : Jitter.alpha(i, seed)) * pr.alpha;
       c.save();
@@ -496,7 +524,7 @@ export class TypewriterStage {
     for (const [r, list] of rtlRows) {
       const pr = rowOf(r);
       if (!pr) continue;
-      const s = list.map((x) => (x.s && x.o != null ? x.o : x.c)).join('');
+      const s = list.map((x) => (x.gl.s && x.gl.o != null ? x.gl.o : x.gl.c)).join('');
       c.save();
       c.translate(cx, pr.baseline); c.scale(pr.scaleX, pr.scaleY); c.translate(-cx, -pr.baseline);
       c.direction = 'rtl'; c.textAlign = 'right';

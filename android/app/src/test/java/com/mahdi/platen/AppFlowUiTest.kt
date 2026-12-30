@@ -142,20 +142,11 @@ class AppFlowUiTest {
         assertTrue(count, !count.startsWith("0 "))
     }
 
-    @Test fun freeLimitShowsStudioAndDemoUnlockLiftsIt() {
+    @Test fun fourthNoteCanBeCreated() {
         runBlocking {
             repeat(3) { i -> app.container.notes.create(false, listOf(Glyph("n"), Glyph("$i"))) as CreateResult.Created }
         }
         waitForTag("notesList")
-        rule.onNodeWithText("Free · 3/3").assertIsDisplayed()
-        rule.onNodeWithTag("newNote").performClick()
-        waitForTag("limitDialog")
-        rule.onNodeWithText("See Studio").performClick()
-        waitForTag("studioToggle")
-        rule.onNodeWithTag("studioToggle").performClick()
-        rule.waitUntil(3000) { app.settingsRepo.settings.value.studio }
-        waitForTag("studioState")
-        rule.onNodeWithTag("back").performClick()
         openNewNote()
         rule.onNodeWithTag("typeInput").performTextInput("four")
         rule.onNodeWithTag("back").performClick()
@@ -257,13 +248,11 @@ class AppFlowUiTest {
         waitForTag("newNote")
     }
 
-    @Test fun exportDialogGatesPdfBehindStudio() {
+    @Test fun exportDialogOffersPdf() {
         openNewNote()
         rule.onNodeWithTag("typeInput").performTextInput("Letter")
         rule.onNodeWithTag("export").performClick()
         waitForTag("export_story")
-        rule.onNodeWithText("PDF A4  · Studio").assertIsDisplayed()
-        rule.onNodeWithTag("export_A4").performClick()
-        waitForTag("studioToggle")
+        rule.onNodeWithText("PDF A4").assertIsDisplayed()
     }
 }

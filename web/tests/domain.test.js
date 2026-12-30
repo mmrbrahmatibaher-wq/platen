@@ -102,9 +102,9 @@ test('glyph is stamped at impact before the carriage steps', () => {
   assert.ok(Strike.RISE_MS + Strike.STEP_DELAY_MS + Strike.STEP_MS <= 250); assert.ok(Strike.RISE_MS >= 20 && Strike.RISE_MS <= 60);
 });
 
-test('free tier allows three notes; studio removes the cap', () => {
-  assert.ok(L.canCreate(0, false)); assert.ok(L.canCreate(2, false)); assert.ok(!L.canCreate(3, false));
-  assert.equal(L.remaining(2, false), 1); assert.equal(L.remaining(7, false), 0); assert.ok(L.canCreate(10000, true));
+test('notes are unlimited', () => {
+  assert.ok(L.canCreate(0)); assert.ok(L.canCreate(3)); assert.ok(L.canCreate(10000));
+  assert.equal(L.remaining(7), Infinity);
 });
 test('jitter is stable, bounded and varied', () => {
   for (let i = 0; i < 2000; i++) {

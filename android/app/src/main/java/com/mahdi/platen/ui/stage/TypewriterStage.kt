@@ -10,7 +10,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -72,11 +74,12 @@ import com.mahdi.platen.domain.Carriage
 import com.mahdi.platen.domain.Glyph
 import com.mahdi.platen.domain.GlyphJitter
 import com.mahdi.platen.domain.SheetLayout
+import com.mahdi.platen.domain.TypewriterEngine
 import com.mahdi.platen.domain.NoteTitle
 import com.mahdi.platen.domain.Strike
 import com.mahdi.platen.ui.theme.CourierPrime
 import com.mahdi.platen.ui.theme.LocalPalette
-import com.mahdi.platen.ui.theme.SpecialElite
+import com.mahdi.platen.ui.theme.SheetFont
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -105,7 +108,9 @@ fun TypewriterStage(
     blink: Boolean,
     showPrompt: Boolean,
     onColumns: (Int) -> Unit,
+    onLineMetrics: (Float, Float, (String, Boolean) -> Float) -> Unit = { _, _, _ -> },
     onTapPaper: () -> Unit,
+    onPlaceCursor: (Int) -> Unit = {},
     onTapCarriage: () -> Unit,
     onLongPressCarriage: () -> Unit,
     onPrompt: () -> Unit,
@@ -135,18 +140,36 @@ fun TypewriterStage(
         val lever = remember { Animatable(0f) }
         val measurer = rememberTextMeasurer(cacheSize = 64)
         val glyphStyle = remember(g.fontPx, density) {
-            TextStyle(fontFamily = SpecialElite, fontSize = with(density) { g.fontPx.toSp() }, textDirection = TextDirection.Ltr)
+            TextStyle(fontFamily = SheetFont, fontSize = with(density) { g.fontPx.toSp() }, textDirection = TextDirection.Ltr)
         }
         val glyphCache = remember(glyphStyle) { HashMap<String, TextLayoutResult>() }
         fun measureGlyph(t: String): TextLayoutResult = glyphCache.getOrPut(t) { measurer.measure(t, glyphStyle) }
         fun measureRtl(s: String): Float = measurer.measure(s, glyphStyle.copy(textDirection = TextDirection.Rtl)).size.width.toFloat()
+        LaunchedEffect(g, measurer, glyphStyle) {
+            onLineMetrics(g.textRight - g.textLeft, g.cell) { s, rtl ->
+                measurer.measure(s, glyphStyle.copy(textDirection = if (rtl) TextDirection.Rtl else TextDirection.Ltr)).size.width.toFloat()
+            }
+        }
 
-        val layout = remember(shown, g.columns) { SheetLayout.of(shown.glyphs, g.columns, shown.cursor) }
+        val measureRun: (String, Boolean) -> Float = { s, rtl ->
+            measurer.measure(s, glyphStyle.copy(textDirection = if (rtl) TextDirection.Rtl else TextDirection.Ltr)).size.width.toFloat()
+        }
+        val layout = remember(shown, g.columns, g.cell, g.fontPx) {
+            SheetLayout.of(shown.glyphs, g.columns, shown.cursor, g.textRight - g.textLeft, g.cell, measureRun)
+        }
         val rtl = remember(shown.glyphs) { rtlParagraphs(shown.glyphs) }
-        val near = Carriage.nearMargin(layout.cursorCol, g.columns)
+        val near = run {
+            val sample = layout.rtlAt.indices.firstOrNull { layout.rows[it] == layout.cursorRow }
+            val measured = sample != null && (layout.rtlAt[sample] || kotlin.math.abs(layout.ws[sample] - layout.widths[sample] * g.cell) > 0.05f)
+            if (measured && g.columns >= 12) {
+                val rtl = sample != null && layout.rtlAt[sample]
+                val progress = if (rtl) (layout.lineWidth - layout.cursorX) / layout.lineWidth else layout.cursorX / layout.lineWidth
+                progress >= TypewriterEngine.MARGIN_SHARE
+            } else Carriage.nearMargin(layout.cursorCol, g.columns)
+        }
         val titleLen = remember(shown.glyphs) { NoteTitle.length(shown.glyphs) }
         // Where the next cell is: the cursor is drawn there at once, the carriage follows.
-        val targetX = remember(layout, rtl, g) { cursorX(shown.glyphs, layout, rtl, g, shown.cursor, ::measureRtl) }
+        val targetX = remember(layout, g) { cursorX(layout, g) }
         val carX = remember { Animatable(targetX) }
 
         LaunchedEffect(glyphs, cursor, g) {
@@ -158,10 +181,12 @@ fun TypewriterStage(
             val k = if (keyed) Strike.struckCell(prev.glyphs, prev.cursor, glyphs, cursor) else -1
             if (k < 0) {
                 // No hammer blow: space, Return, erase, paste, load. The carriage just moves.
-                val returned = SheetLayout.of(prev.glyphs, g.columns, prev.cursor).cursorRow != SheetLayout.of(glyphs, g.columns, cursor).cursorRow
+                val span = g.textRight - g.textLeft
+                val returned = SheetLayout.of(prev.glyphs, g.columns, prev.cursor, span, g.cell, measureRun).cursorRow !=
+                    SheetLayout.of(glyphs, g.columns, cursor, span, g.cell, measureRun).cursorRow
                 shown = next
                 if (lever.value != 0f) launch { lever.animateTo(0f, tween(60)) }
-                val x = cursorX(glyphs, SheetLayout.of(glyphs, g.columns, cursor), rtlParagraphs(glyphs), g, cursor, ::measureRtl)
+                val x = cursorX(SheetLayout.of(glyphs, g.columns, cursor, g.textRight - g.textLeft, g.cell, measureRun), g)
                 if (!keyed) carX.snapTo(x)
                 else carX.animateTo(
                     x,
@@ -171,7 +196,7 @@ fun TypewriterStage(
             }
             // 1. The carriage must stand under cell k (it may still be finishing the last step).
             shown = Visual(prev.glyphs, k)
-            val atK = cursorX(prev.glyphs, SheetLayout.of(prev.glyphs, g.columns, k), rtlParagraphs(prev.glyphs), g, k, ::measureRtl)
+            val atK = cursorX(SheetLayout.of(prev.glyphs, g.columns, k, g.textRight - g.textLeft, g.cell, measureRun), g)
             val settle = launch { if (carX.value != atK) carX.animateTo(atK, tween(Strike.RISE_MS)) }
             // 2. Lever shoots up to the paper.
             lever.animateTo(1f, tween(Strike.RISE_MS, easing = LinearOutSlowInEasing))
@@ -180,7 +205,7 @@ fun TypewriterStage(
             shown = next
             // 4. Lever drops back with a little dip below rest; carriage steps once it is down.
             launch { lever.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 1100f)) }
-            val x = cursorX(glyphs, SheetLayout.of(glyphs, g.columns, cursor), rtlParagraphs(glyphs), g, cursor, ::measureRtl)
+            val x = cursorX(SheetLayout.of(glyphs, g.columns, cursor, g.textRight - g.textLeft, g.cell, measureRun), g)
             carX.animateTo(x, tween(Strike.STEP_MS, delayMillis = Strike.STEP_DELAY_MS, easing = FastOutSlowInEasing))
         }
 
@@ -206,7 +231,8 @@ fun TypewriterStage(
         LaunchedEffect(strokes) { review = 0f }
         val reviewAnim by animateFloatAsState(review, tween(200), label = "review")
         val dragState = rememberDraggableState { d ->
-            review = (review + d).coerceIn(0f, (layout.cursorRow * g.lineHeight).coerceAtLeast(0f))
+            val maxReview = ((layout.rowCount - 1) * g.lineHeight).coerceAtLeast(0f)
+            review = (review + d).coerceIn(-maxReview, maxReview)
         }
 
         // Cursor: solid while typing, hard on/off blink when idle.
@@ -233,7 +259,16 @@ fun TypewriterStage(
             Modifier
                 .fillMaxSize()
                 .draggable(dragState, Orientation.Vertical)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onTapPaper)
+                .pointerInput(layout, reviewAnim, g) {
+                    detectTapGestures { offset ->
+                        val row = kotlin.math.round(layout.cursorRow + (offset.y - g.baseline - reviewAnim) / g.lineHeight).toInt()
+                        val below = offset.y > g.baseline + reviewAnim + (layout.rowCount - 1 - layout.cursorRow) * g.lineHeight + g.lineHeight * 0.55f
+                        val idx = if (below || row >= layout.rowCount) shown.glyphs.size
+                        else SheetLayout.hitCursor(shown.glyphs, layout, offset.x - g.textLeft, row)
+                        onPlaceCursor(idx)
+                        onTapPaper()
+                    }
+                }
                 .testTag("paper"),
         ) {
             val d = drop.value
@@ -533,20 +568,14 @@ internal fun readableText(glyphs: List<Glyph>): String = buildString {
     }
 }
 
-private fun cursorX(
-    glyphs: List<Glyph>, layout: SheetLayout, rtl: BooleanArray, g: StageGeometry, cursor: Int, measure: (String) -> Float,
-): Float {
-    val rowRtl = when {
-        cursor < glyphs.size -> rtl[cursor]
-        cursor > 0 && !glyphs[cursor - 1].isNewline -> rtl[cursor - 1]
-        else -> false
-    }
-    if (!rowRtl) return g.cellCenterX(layout.cursorCol)
-    // RTL: the carriage travels leftwards from the right margin by the shaped width typed so far.
-    val sb = StringBuilder()
-    for (i in 0 until minOf(cursor, glyphs.size)) if (layout.rows[i] == layout.cursorRow && !glyphs[i].isNewline) sb.append(glyphs[i].text)
-    val w = if (sb.isEmpty()) 0f else measure(sb.toString())
-    return (g.textRight - w - g.cell / 2).coerceAtLeast(g.textLeft)
+private fun cursorX(layout: SheetLayout, g: StageGeometry): Float {
+    val x = g.textLeft + layout.cursorX
+    val i = layout.cursorCol // unused; cell lines keep the old centred caret
+    val cellLine = layout.ws.isEmpty() || layout.cursorRow < 0
+    // Latin cell grid: caret sits in the middle of the next cell, as before.
+    val sample = layout.xs.indices.firstOrNull { layout.rows[it] == layout.cursorRow && !layout.rtlAt[it] }
+    val onCells = sample != null && kotlin.math.abs(layout.ws[sample] - layout.widths[sample] * g.cell) < 0.05f
+    return if (onCells || (layout.cursorX == 0f && sample == null)) x + g.cell / 2f else x.also { i + if (cellLine) 0 else 0 }
 }
 
 private const val PLACEHOLDER = "Begin here."
@@ -588,14 +617,14 @@ private fun DrawScope.drawSheetText(
         if (rtl[i]) {
             val b = rtlRows.getOrPut(r) { AnnotatedString.Builder() }
             if (gl.struck) {
-                b.pushStyle(SpanStyle(background = ink.copy(alpha = 0.62f))); b.append(gl.text); b.pop()
+                b.pushStyle(SpanStyle(background = ink.copy(alpha = 0.62f))); b.append(if (gl.over != null) gl.over else gl.text); b.pop()
             } else b.append(gl.text)
             continue
         }
         if (gl.isSpace && !gl.struck) continue
         val base = pr.baseline
-        val cellX = g.textLeft + layout.cols[i] * g.cell
-        val cellW = layout.widths[i] * g.cell
+        val cellX = g.textLeft + layout.xs[i]
+        val cellW = layout.ws[i].coerceAtLeast(1f)
         val title = i < titleLength
         val a = (if (title) 1f else GlyphJitter.alpha(i, seed)) * pr.alpha
         scale(pr.scaleX, pr.scaleY, pivot = Offset(cx, base)) {

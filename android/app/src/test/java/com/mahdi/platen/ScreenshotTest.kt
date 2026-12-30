@@ -22,7 +22,6 @@ import com.mahdi.platen.ui.editor.EditorScreen
 import com.mahdi.platen.ui.editor.EditorUiState
 import com.mahdi.platen.ui.notes.NotesListScreen
 import com.mahdi.platen.ui.settings.SettingsScreen
-import com.mahdi.platen.ui.studio.StudioScreen
 import com.mahdi.platen.ui.theme.PlatenTheme
 import com.mahdi.platen.ui.theme.paletteFor
 import org.junit.Assert.assertEquals
@@ -147,9 +146,9 @@ class ScreenshotTest {
         assertNotBlank(capture("06_settings"))
     }
 
-    @Test fun studioScreen() {
-        rule.setContent { PlatenTheme(PaperTheme.CREAM) { StudioScreen(unlocked = false, onToggle = {}, onBack = {}) } }
-        assertNotBlank(capture("07_studio"))
+    @Test fun settingsScreenAgain() {
+        rule.setContent { PlatenTheme(PaperTheme.CREAM) { SettingsScreen(Settings(), {}, {}, {}) } }
+        assertNotBlank(capture("07_settings_again"))
     }
 
     @Test fun appIcon() {

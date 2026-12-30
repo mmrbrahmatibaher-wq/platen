@@ -94,18 +94,6 @@ fun SettingsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Uni
                 SliderRow("Intensity", settings.lampIntensity, "set_intensity") { v -> onChange { it.copy(lampIntensity = v) } }
                 SliderRow("Beam", settings.lampBeam, "set_beam") { v -> onChange { it.copy(lampBeam = v) } }
             }
-            Section("Studio") {
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onOpenStudio).testTag("openStudio").padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(if (settings.studio) "Studio unlocked (demo)" else "Platen Studio", style = MaterialTheme.typography.titleSmall, color = p.onBackground)
-                        Text("More notes and print-ready PDF letters", style = MaterialTheme.typography.bodySmall, color = p.muted)
-                    }
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = p.muted)
-                }
-            }
             Section("Credits") {
                 Text(
                     CREDITS,
@@ -178,5 +166,6 @@ const val CREDITS =
     "Typewriter sounds: real recordings of a Hermes Precisa 305 by Joseph Sardin, BigSoundBank.com " +
         "(CC0 1.0 public domain), plus a bell by _stubb on Freesound (CC0), trimmed and loudness-matched for Platen.\n" +
         "Typeface: Special Elite by Astigmatic (Apache License 2.0).\n" +
+        "Persian and Arabic: Noto Naskh Arabic; other scripts: Noto Sans. Both by Google, SIL Open Font License 1.1.\n" +
         "UI typeface: Courier Prime by Alan Dague-Greene (SIL Open Font License 1.1).\n" +
         "Machine, paper and icon artwork rendered for this app."

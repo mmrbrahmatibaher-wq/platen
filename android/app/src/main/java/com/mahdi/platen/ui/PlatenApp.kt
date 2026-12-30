@@ -27,7 +27,6 @@ import com.mahdi.platen.data.Settings
 import com.mahdi.platen.ui.editor.EditorRoute
 import com.mahdi.platen.ui.notes.NotesRoute
 import com.mahdi.platen.ui.settings.SettingsScreen
-import com.mahdi.platen.ui.studio.StudioScreen
 import com.mahdi.platen.ui.theme.LocalPalette
 import com.mahdi.platen.ui.theme.PlatenTheme
 import kotlinx.coroutines.launch
@@ -87,8 +86,7 @@ fun PlatenRoot() {
                     onOpenStudio = { push(Routes.STUDIO) },
                     onNewSheet = { id -> stack = stack.dropLast(1) + Routes.editor(id) },
                 )
-                route == Routes.SETTINGS -> SettingsScreen(settings, update, onBack = ::pop, onOpenStudio = { push(Routes.STUDIO) })
-                route == Routes.STUDIO -> StudioScreen(settings.studio, onToggle = { v -> update { it.copy(studio = v) } }, onBack = ::pop)
+                route == Routes.SETTINGS -> SettingsScreen(settings, update, onBack = ::pop, onOpenStudio = {})
                 else -> NotesRoute(
                     onOpen = { id -> push(Routes.editor(id)) },
                     onOpenSettings = { push(Routes.SETTINGS) },
