@@ -142,7 +142,7 @@ test('portrait and landscape geometry', () => {
   for (const g of [land, port]) {
     const margin = g.textLeft - g.paperLeft;
     assert.ok(margin > g.paperWidth * 0.045 && margin < g.paperWidth * 0.07, 'side margin stays near 5.5%');
-    assert.ok(g.textRight <= g.paperRight - margin + g.cell);
+    assert.ok(Math.abs(g.textRight - (g.paperRight - margin)) < 0.01, 'line ends on the far margin');
   }
 });
 test('rows roll over the drum', () => {

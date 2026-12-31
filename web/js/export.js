@@ -57,13 +57,16 @@ export function layoutText(ctx, glyphs, seed, fontPx, width) {
     if (cur.length) words.push(cur);
     let line = [], x = 0;
     const flush = () => { pushLine(line, rtl); line = []; x = 0; };
+    const lineText = (extra = []) => line.concat(extra).map((it) => it.text).join('').replace(/ +$/, '');
     for (const word of words) {
       const solid = word.filter((it) => !it.space);
-      const ww = solid.length ? measure(solid.map((it) => it.text).join(''), solid[0].title, rtl) : 0;
-      if (x > 0 && x + ww > width) flush();
+      const title = solid[0]?.title;
+      const ww = solid.length ? measure(solid.map((it) => it.text).join(''), title, rtl) : 0;
+      const candidate = line.length && solid.length ? measure(lineText(word), title, rtl) : ww;
+      if (line.length && solid.length && candidate > width && ww <= width) flush();
       for (const it of word) {
         const w = measure(it.text, it.title, rtl);
-        if (!it.space && x > 0 && x + w > width && ww > width) flush();
+        if (!it.space && line.length && ww > width && measure(lineText([it]), it.title, rtl) > width) flush();
         line.push({ ...it, x, w });
         x += w;
       }

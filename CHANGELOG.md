@@ -2,6 +2,11 @@
 
 All notable changes to Platen. Android `versionName` / `versionCode` in brackets.
 
+## 4.1 [7] — 2026-12-31
+- Persian, English and mixed lines wrap by the shaped width of the whole line and run to the
+  5.5% margin on both sides. A word stays on the line when it fits; a word longer than the
+  line is broken instead of leaving the line short.
+
 ## 4.0 [6] — 2026-12-30
 - Lines fill the sheet up to the far margin in every script. Persian/Arabic wraps by shaped width,
   with joined letters and ZWNJ, instead of counting one monospace cell per letter.

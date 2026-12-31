@@ -172,6 +172,41 @@ test('measured Persian fills the line instead of wrapping at the cell count', ()
   for (let i = 0; i < glyphs.length; i++) if (lay.rows[i] === 0) maxRight = Math.max(maxRight, 20 - lay.xs[i]);
   assert.ok(maxRight > 16, 'first Persian line fills most of the width, got ' + maxRight);
 });
+test('Persian lines fill close to the whole line when the next word does not fit', () => {
+  const glyphs = gl('من و تو من و تو من و تو من و تو من و تو من و تو من و تو من و تو');
+  // Joined Persian is narrower than the isolated pieces. A wrap that adds those pieces
+  // would stop early; measuring the candidate line keeps the fill near 100%.
+  const measure = (text) => {
+    const letters = [...text].filter((ch) => ch !== ' ').length;
+    const spaces = [...text].filter((ch) => ch === ' ').length;
+    return letters * 0.42 + spaces * 0.28;
+  };
+  const lineWidth = 12;
+  const lay = sheetLayout(glyphs, 40, glyphs.length, { lineWidth, cell: 1, measure });
+  const rows = new Map();
+  for (let i = 0; i < glyphs.length; i++) {
+    const r = lay.rows[i];
+    rows.set(r, (rows.get(r) || '') + glyphs[i].c);
+  }
+  const lines = [...rows.values()];
+  assert.ok(lines.length >= 2, 'the paragraph wraps');
+  for (let r = 0; r < lines.length - 1; r++) {
+    const filled = measure(lines[r].trimEnd());
+    const ratio = filled / lineWidth;
+    assert.ok(ratio > 0.9, 'Persian line ' + r + ' fill ' + ratio.toFixed(3));
+    const next = lines[r + 1].trim().split(/\s+/)[0];
+    const trial = measure((lines[r].trimEnd() + ' ' + next));
+    assert.ok(trial > lineWidth, 'next word must not fit on line ' + r);
+  }
+});
+test('a word stays on the line when the shaped candidate fits', () => {
+  const glyphs = gl('سلام دنیا');
+  // Isolated words are measured wide; the joined line is measured at its real width.
+  const measure = (text) => (text.includes(' ') ? text.length * 4 : text.length * 6);
+  const lay = sheetLayout(glyphs, 20, glyphs.length, { lineWidth: 40, cell: 1, measure });
+  assert.equal(lay.rows[0], 0);
+  assert.equal(lay.rows[glyphs.length - 1], 0, 'shaped width keeps both words on one line');
+});
 test('caret can sit in the middle and typing inserts there', () => {
   const e = new TypewriterEngine(); e.mode = CorrectionMode.DELETE; e.type('abcd');
   e.setCursor(2); e.type('X');
