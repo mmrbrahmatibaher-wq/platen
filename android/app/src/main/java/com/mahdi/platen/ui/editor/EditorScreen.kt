@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -153,7 +154,8 @@ fun EditorRoute(
     LaunchedEffect(vm) {
         vm.events.collect { e ->
             // A short tick per escapement step, a stronger thump for the carriage return.
-            if (vm.settings.value.haptics && e != TypeEvent.BELL) {
+            val click = !settings.typewriterMode || settings.typewriterClick
+            if (vm.settings.value.haptics && click && e != TypeEvent.BELL) {
                 view.performHapticFeedback(
                     if (e == TypeEvent.LIMIT || e == TypeEvent.RETURN) HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.KEYBOARD_TAP,
                 )
@@ -175,6 +177,8 @@ fun EditorRoute(
         onOpenStudio = onOpenStudio,
         onMorseKey = vm::typeKeys,
         onExitMorse = vm::exitMorse,
+        onTypeKeys = vm::typeKey,
+        onBackspaceKey = vm::backspace,
         onNewSheet = {
             scope.launch {
                 vm.saveNow()
@@ -240,6 +244,8 @@ fun EditorScreen(
     onMorseKey: (String) -> Unit = {},
     onExitMorse: () -> Unit = {},
     initialMorseCollapsed: Boolean = false,
+    onTypeKeys: (String) -> Unit = onInsert,
+    onBackspaceKey: () -> Unit = {},
 ) {
     val palette = LocalPalette.current
     val focus = remember { FocusRequester() }
@@ -252,7 +258,11 @@ fun EditorScreen(
 
     fun summonKeyboard() {
         runCatching { focus.requestFocus() }
-        keyboard?.show()
+        if (settings.typewriterMode) keyboard?.hide() else keyboard?.show()
+    }
+
+    LaunchedEffect(settings.typewriterMode) {
+        if (settings.typewriterMode) keyboard?.hide()
     }
 
     LaunchedEffect(state.loading) {
@@ -521,6 +531,18 @@ fun EditorScreen(
                 .focusRequester(focus)
                 .testTag("typeInput"),
         )
+        if (settings.typewriterMode) {
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()) {
+                com.mahdi.platen.ui.keyboard.TypewriterKeyboard(
+                    themeId = settings.keyTheme,
+                    langId = settings.keyboardLang,
+                    onType = onTypeKeys,
+                    onBackspace = onBackspaceKey,
+                    onLanguage = { lang -> onSettingsChange { it.copy(keyboardLang = lang) } },
+                    onDisable = { onSettingsChange { it.copy(typewriterMode = false) } },
+                )
+            }
+        }
     }
 
     if (showPrompt) {

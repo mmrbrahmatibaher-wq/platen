@@ -1,6 +1,6 @@
 # Platen — web
 
-Plain HTML/CSS/JS port of the Platen Android app (v4.1). No build step, no dependencies.
+Plain HTML/CSS/JS port of the Platen Android app (v4.2). No build step, no dependencies.
 
 ```bash
 python3 -m http.server 8080   # then open http://localhost:8080

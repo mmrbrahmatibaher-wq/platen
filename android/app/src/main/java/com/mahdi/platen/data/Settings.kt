@@ -32,6 +32,10 @@ data class Settings(
     val lampBeam: Float = 0.5f,
     /** Decorative enamel pins on the machine body. */
     val charms: Boolean = true,
+    val typewriterMode: Boolean = false,
+    val keyTheme: String = "classic",
+    val keyboardLang: String = "en",
+    val typewriterClick: Boolean = true,
 ) {
     val backspaceErases: Boolean get() = correction == CorrectionMode.DELETE
 }
@@ -66,6 +70,10 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
         val intensity = floatPreferencesKey("lamp_intensity")
         val beam = floatPreferencesKey("lamp_beam")
         val charms = booleanPreferencesKey("charms")
+        val typewriterMode = booleanPreferencesKey("typewriter_mode")
+        val keyTheme = stringPreferencesKey("key_theme")
+        val keyboardLang = stringPreferencesKey("keyboard_lang")
+        val typewriterClick = booleanPreferencesKey("typewriter_click")
     }
 
     private fun read(p: Preferences): Settings {
@@ -83,6 +91,10 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
             lampIntensity = p[K.intensity] ?: d.lampIntensity,
             lampBeam = p[K.beam] ?: d.lampBeam,
             charms = p[K.charms] ?: d.charms,
+            typewriterMode = p[K.typewriterMode] ?: d.typewriterMode,
+            keyTheme = p[K.keyTheme] ?: d.keyTheme,
+            keyboardLang = p[K.keyboardLang] ?: d.keyboardLang,
+            typewriterClick = p[K.typewriterClick] ?: d.typewriterClick,
         )
     }
 
@@ -104,6 +116,10 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
             p[K.intensity] = n.lampIntensity.coerceIn(0f, 1f)
             p[K.beam] = n.lampBeam.coerceIn(0f, 1f)
             p[K.charms] = n.charms
+            p[K.typewriterMode] = n.typewriterMode
+            p[K.keyTheme] = n.keyTheme
+            p[K.keyboardLang] = n.keyboardLang
+            p[K.typewriterClick] = n.typewriterClick
         }
     }
 }

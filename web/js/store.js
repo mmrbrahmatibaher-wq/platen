@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   correction: 'DELETE', // "Backspace erases" is on by default since 3.2
   autocorrect: false, theme: 'CREAM', studio: false,
   lampOn: false, lampWarmth: 0.6, lampIntensity: 0.7, lampBeam: 0.5, charms: true,
+  typewriterMode: false, keyTheme: 'classic', keyboardLang: 'en', typewriterClick: true,
 });
 
 function read(key, fallback) {

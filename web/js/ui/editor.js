@@ -11,6 +11,7 @@ import { hitCursor } from '../engine/layout.js';
 import { paletteFor, rgba, lerpColor, luminance, PORTRAIT_VOID, THEMES, THEME_LABEL } from '../palette.js';
 import { renderImage, renderPdf, deliver } from '../export.js';
 import { h, icon, switchEl, slider, dialog, grouped } from './dom.js';
+import { TypewriterKeyboard, touchKeyboardWanted } from '../keyboard/keyboard.js';
 
 const PRINT_LEAD_IN_MS = 220, PRINT_DELAY_MS = 35, AUTOSAVE_MS = 500;
 
@@ -285,6 +286,13 @@ export class Editor {
     });
     this.el.append(this.canvas, this.chrome, this.overlays, this.field);
     root.append(this.el);
+    this.keyboard = new TypewriterKeyboard(this.el, {
+      type: (text) => this.typeFromKeys(text),
+      backspace: () => this.backspaceFromKeys(),
+      language: (lang) => this.app.store.updateSettings(() => ({ keyboardLang: lang })),
+      disable: () => this.app.store.updateSettings(() => ({ typewriterMode: false })),
+    });
+    this.keyboard.mount();
     this.stage = new TypewriterStage(this.canvas, this.app.images, {
       onColumns: (c) => this.setCharsPerLine(c),
       onGeometry: (g) => { this.geo = g; },
@@ -314,6 +322,7 @@ export class Editor {
     // An untouched blank sheet doesn't stay on the desk (EditorViewModel.onCleared).
     if (!this.missing && this.engine.size === 0) this.app.store.delete(this.noteId);
     this.closeDialog();
+    this.keyboard?.unmount();
     this.el?.remove();
   }
 
@@ -332,10 +341,63 @@ export class Editor {
     this.field.setAttribute('autocorrect', s.autocorrect ? 'on' : 'off');
     this.field.setAttribute('autocapitalize', s.autocorrect ? 'sentences' : 'off');
     this.field.setAttribute('spellcheck', s.autocorrect ? 'true' : 'false');
+    const keysChanged = this._keysOn !== !!s.typewriterMode;
+    this._keysOn = !!s.typewriterMode;
+    this.syncTypewriter();
     if (!first) {
-      if (themeChanged) this.layout();
+      if (themeChanged || keysChanged) { this._sizeKey = ''; this.layout(); }
       this.renderChrome();
     }
+  }
+
+  phoneTypewriter() { return !!this.settings.typewriterMode && touchKeyboardWanted(); }
+
+  syncTypewriter() {
+    const s = this.settings;
+    const on = !!s.typewriterMode;
+    const phone = on && touchKeyboardWanted();
+    if (this.field) {
+      this.field.readOnly = phone;
+      this.field.setAttribute('inputmode', phone ? 'none' : 'text');
+    }
+    if (!this.keyboard) return;
+    this.keyboard.el.hidden = !on;
+    if (on) this.keyboard.configure({ lang: s.keyboardLang || 'en', theme: s.keyTheme || 'classic', mode: phone ? 'phone' : 'desktop' });
+    this.el?.classList.toggle('with-keys', on);
+  }
+
+  typeFromKeys(text) {
+    if (this.printing) return;
+    const events = [];
+    const print = this.typeWithHooks(text, events);
+    this.mut++;
+    this.publish({ stroke: true });
+    this.emit(events);
+    this.changed();
+    this.clickFeedback();
+    if (print != null) this.autoType(print);
+  }
+
+  backspaceFromKeys() {
+    if (this.printing) return;
+    const ev = this.engine.backspace();
+    if (!ev) return;
+    this.mut++;
+    this.publish({ stroke: true });
+    this.emit([ev]);
+    if (ev !== E.BACKSPACE) this.changed();
+    this.clickFeedback();
+  }
+
+  clickFeedback() {
+    const s = this.settings;
+    if (s.typewriterClick && !s.sound) {
+      const sound = this.app.sound;
+      sound.enabled = true;
+      sound.play(E.KEY);
+      sound.enabled = false;
+    }
+    if (s.typewriterClick && s.haptics) navigator.vibrate?.(12);
   }
 
   get portrait() { return window.innerHeight > window.innerWidth; }
@@ -343,13 +405,15 @@ export class Editor {
   layout() {
     const vv = window.visualViewport;
     const w = Math.round(vv ? vv.width : window.innerWidth);
-    const hgt = Math.round(vv ? vv.height : window.innerHeight);
+    let hgt = Math.round(vv ? vv.height : window.innerHeight);
     const top = vv ? vv.offsetTop : 0;
     const left = vv ? vv.offsetLeft : 0;
     Object.assign(this.el.style, { width: w + 'px', height: hgt + 'px', top: top + 'px', left: left + 'px' });
     const portrait = this.portrait;
     this.el.style.background = portrait ? lerpColor(this.palette.stageSide, PORTRAIT_VOID, 0.8) : this.palette.stageSide;
-    const sizeKey = `${w}x${hgt}|${portrait}|${window.devicePixelRatio}`;
+    const keyH = this.settings?.typewriterMode ? (touchKeyboardWanted() ? 248 : 210) : 0;
+    if (keyH) hgt = Math.max(240, hgt - keyH);
+    const sizeKey = `${w}x${hgt}|${portrait}|${window.devicePixelRatio}|${keyH}`;
     if (sizeKey !== this._sizeKey) {
       this._sizeKey = sizeKey;
       this.w = w; this.h = hgt;
@@ -365,6 +429,11 @@ export class Editor {
     f.addEventListener('compositionend', () => { this.composing = false; this.onFieldChange(f.value); });
     f.addEventListener('input', () => { if (!this.composing) this.onFieldChange(f.value); });
     f.addEventListener('keydown', (e) => {
+      if (this.settings.typewriterMode && !touchKeyboardWanted()) {
+        this.keyboard?.setShift(e.shiftKey);
+        this.keyboard?.pressCode(e.code, true);
+        if (this.settings.typewriterClick && this.settings.haptics) navigator.vibrate?.(8);
+      }
       if (e.key === 'Tab') { e.preventDefault(); this.engine.type(' '); this.mut++; this.publish({ stroke: true }); this.changed(); return; }
       const move = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Home: 'home', End: 'end' }[e.key];
       if (move) { e.preventDefault(); this.moveCaret(move); return; }
@@ -380,6 +449,7 @@ export class Editor {
     });
     const fromField = () => { if (document.activeElement === f && f.value === this.engine.fieldText()) this.caretFromField(); };
     f.addEventListener('select', fromField); f.addEventListener('keyup', fromField); f.addEventListener('click', fromField);
+    f.addEventListener('keyup', (e) => { if (this.settings.typewriterMode) this.keyboard?.pressCode(e.code, false); });
     document.addEventListener('selectionchange', this._sel = fromField);
     this.disposers.push(() => document.removeEventListener('selectionchange', this._sel));
     f.addEventListener('paste', () => { /* handled by the input event like any IME commit */ });
