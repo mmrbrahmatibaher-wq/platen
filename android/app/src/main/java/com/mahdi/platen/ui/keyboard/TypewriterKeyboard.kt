@@ -112,7 +112,7 @@ fun TypewriterKeyboard(
 private fun LetterKey(label: String, theme: KeyTheme, onClick: () -> Unit) {
     var down by remember { mutableStateOf(false) }
     Box(
-        Modifier.size(28.dp).scale(if (down) 0.9f else 1f).clip(CircleShape).background(theme.face).border(3.dp, theme.rim, CircleShape)
+        Modifier.size(28.dp).offset(y = if (down) 4.dp else 0.dp).clip(CircleShape).background(theme.face).border(3.dp, theme.rim, CircleShape)
             .pointerInput(label) {
                 detectTapGestures(onPress = {
                     down = true

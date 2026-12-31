@@ -1,12 +1,12 @@
-# Publishes GitHub release v4.2 once.
-# The signed APK lives on the orphan branch release-assets/v4.2, not on main.
-# Later pushes to main skip the job when that release already has the signed APK and the other assets.
-name: Release v4.2
+# Publishes GitHub release v4.3 once.
+# The APK built here is signed with the debug key. Later pushes to main skip the job
+# when that release already has every asset.
+name: Release v4.3
 
 on:
   push:
     branches: [main]
-    tags: ['v4.2']
+    tags: ['v4.3']
   workflow_dispatch:
 
 permissions:
@@ -18,18 +18,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Skip when v4.2 already has the signed APK and the other assets
+      - name: Skip when v4.3 already has every asset
         id: existing
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v4.2 --json assets > /tmp/release.json 2>/dev/null; then
-            apk=$(jq -r '.assets[] | select(.name=="Platen-4.2.apk") | .digest' /tmp/release.json)
-            if [ "$apk" = "sha256:22af64e0861b3dd7d4ca6f2730a875fc18ea84d93e97ccae347c5123ffc47a72" ] \
-              && jq -e '.assets[] | select(.name=="Platen-4.2-windows.zip")' /tmp/release.json >/dev/null \
-              && jq -e '.assets[] | select(.name=="platen-web.zip")' /tmp/release.json >/dev/null; then
+          if gh release view v4.3 --json assets --jq '.assets[].name' > /tmp/assets.txt 2>/dev/null; then
+            if grep -qx 'Platen-4.3.apk' /tmp/assets.txt \
+              && grep -qx 'Platen-4.3-windows.zip' /tmp/assets.txt \
+              && grep -qx 'platen-web.zip' /tmp/assets.txt; then
               echo "skip=true" >> "$GITHUB_OUTPUT"
-              echo "Release v4.2 already has the signed APK and the other assets."
+              echo "Release v4.3 already has every asset."
               exit 0
             fi
           fi
@@ -39,6 +38,21 @@ jobs:
         if: steps.existing.outputs.skip != 'true'
         with:
           node-version: 20
+
+      - uses: actions/setup-java@v4
+        if: steps.existing.outputs.skip != 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Prepare the Android SDK already on the runner
+        if: steps.existing.outputs.skip != 'true'
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "sdk.dir=$SDK" > android/local.properties
+          SM="$(find "$SDK/cmdline-tools" -name sdkmanager | head -1)"
+          yes | "$SM" --licenses >/dev/null || true
+          "$SM" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Web tests
         if: steps.existing.outputs.skip != 'true'
@@ -57,33 +71,33 @@ jobs:
         if: steps.existing.outputs.skip != 'true'
         run: |
           curl -fsSL -o /tmp/electron-win.zip https://github.com/electron/electron/releases/download/v33.2.1/electron-v33.2.1-win32-x64.zip
-          ELECTRON_ZIP=/tmp/electron-win.zip ZIP="$GITHUB_WORKSPACE/Platen-4.2-windows.zip" bash windows/build-portable.sh
+          ELECTRON_ZIP=/tmp/electron-win.zip ZIP="$GITHUB_WORKSPACE/Platen-4.3-windows.zip" bash windows/build-portable.sh
 
-      - name: Fetch and verify the signed APK
+      - name: Build the Android APK
         if: steps.existing.outputs.skip != 'true'
+        working-directory: android
         run: |
-          git fetch origin release-assets/v4.2
-          git show origin/release-assets/v4.2:Platen-4.2.apk > Platen-4.2.apk
-          echo "22af64e0861b3dd7d4ca6f2730a875fc18ea84d93e97ccae347c5123ffc47a72  Platen-4.2.apk" | sha256sum -c
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Platen-4.3.apk"
 
-      - name: Publish release v4.2
+      - name: Publish release v4.3
         if: steps.existing.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > /tmp/release-notes.md << 'EOF'
-          Platen 4.2
+          Platen 4.3
 
-          Optional typewriter mode. On a phone, Platen’s own keys replace the system keyboard. On a computer, a drawn machine follows the physical keys. English, Persian, and Arabic layouts, five keyboard themes, and a click toggle. Turn the mode off to use the normal keyboard again.
+          Platen can be the phone keyboard. Enable Platen in Android keyboard settings, then choose Platen in the keyboard picker. It types English, Persian, and Arabic in other apps. The keys have a clearer vintage press.
 
-          پلاتن ۴.۲
+          پلاتن ۴.۳
 
-          حالت ماشین‌تحریر اختیاری است. روی گوشی، کلیدهای خود پلاتن جای صفحه‌کلید سیستم را می‌گیرند. روی رایانه، ماشینِ کشیده‌شده با کلیدهای فیزیکی حرکت می‌کند. چیدمان انگلیسی، فارسی و عربی، پنج طرح کلید، و کلید صدای تق. برای برگشتن به صفحه‌کلید عادی این حالت را خاموش کن.
+          پلاتن می‌تواند صفحه‌کلید گوشی باشد. در تنظیمات صفحه‌کلید اندروید، پلاتن را فعال کن و بعد در انتخاب صفحه‌کلید، پلاتن را برگزین. در برنامه‌های دیگر انگلیسی، فارسی و عربی می‌نویسد. کلیدها حس قدیمی‌تری دارند.
           EOF
-          assets=(Platen-4.2-windows.zip platen-web.zip Platen-4.2.apk)
-          if gh release view v4.2 >/dev/null 2>&1; then
-            gh release edit v4.2 --title "Platen 4.2" --notes-file /tmp/release-notes.md
-            gh release upload v4.2 "${assets[@]}" --clobber
+          assets=(Platen-4.3-windows.zip platen-web.zip Platen-4.3.apk)
+          if gh release view v4.3 >/dev/null 2>&1; then
+            gh release edit v4.3 --title "Platen 4.3" --notes-file /tmp/release-notes.md
+            gh release upload v4.3 "${assets[@]}" --clobber
           else
-            gh release create v4.2 "${assets[@]}" --title "Platen 4.2" --notes-file /tmp/release-notes.md
+            gh release create v4.3 "${assets[@]}" --title "Platen 4.3" --notes-file /tmp/release-notes.md
           fi

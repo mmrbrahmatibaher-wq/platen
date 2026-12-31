@@ -55,7 +55,8 @@ export class TypewriterKeyboard {
     this.el.style.setProperty('--tw-bar', theme.bar);
     this.el.style.setProperty('--tw-shadow', theme.shadow);
     this.el.replaceChildren();
-    this.el.append(this.typebars());
+    const plate = h('div', { class: 'tw-plate', text: 'PLATEN' });
+    this.el.append(plate, this.typebars());
     if (this.mode === 'desktop') this.renderDesktop(lang);
     else this.renderPhone(lang);
   }
@@ -145,7 +146,10 @@ export class TypewriterKeyboard {
 
   flash(key) {
     key.classList.add('down');
-    setTimeout(() => key.classList.remove('down'), 90);
+    const bars = this.el?.querySelectorAll('.tw-bar');
+    const bar = bars?.[Math.floor(Math.random() * (bars.length || 1))];
+    bar?.classList.add('strike');
+    setTimeout(() => { key.classList.remove('down'); bar?.classList.remove('strike'); }, 110);
   }
 
   jolt() {
@@ -161,7 +165,10 @@ export class TypewriterKeyboard {
   pressCode(code, down) {
     if (!this.el) return;
     const key = this.el.querySelector(`[data-code="${code}"]`);
-    if (key) key.classList.toggle('down', down);
+    if (key) {
+      key.classList.toggle('down', down);
+      if (down) this.flash(key);
+    }
     if (down) this.jolt();
   }
 

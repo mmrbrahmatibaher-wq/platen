@@ -26,6 +26,7 @@ import com.mahdi.platen.appContainer
 import com.mahdi.platen.data.Settings
 import com.mahdi.platen.ui.editor.EditorRoute
 import com.mahdi.platen.ui.notes.NotesRoute
+import com.mahdi.platen.ui.settings.KeyboardSetupScreen
 import com.mahdi.platen.ui.settings.SettingsScreen
 import com.mahdi.platen.ui.theme.LocalPalette
 import com.mahdi.platen.ui.theme.PlatenTheme
@@ -35,6 +36,7 @@ import kotlinx.coroutines.launch
 object Routes {
     const val LIST = "list"
     const val SETTINGS = "settings"
+    const val KEYBOARD = "keyboard"
     const val STUDIO = "studio"
     fun editor(id: Long) = "editor/$id"
     fun editorId(route: String): Long? = route.removePrefix("editor/").takeIf { route.startsWith("editor/") }?.toLongOrNull()
@@ -86,7 +88,8 @@ fun PlatenRoot() {
                     onOpenStudio = { push(Routes.STUDIO) },
                     onNewSheet = { id -> stack = stack.dropLast(1) + Routes.editor(id) },
                 )
-                route == Routes.SETTINGS -> SettingsScreen(settings, update, onBack = ::pop, onOpenStudio = {})
+                route == Routes.SETTINGS -> SettingsScreen(settings, update, onBack = ::pop, onOpenStudio = {}, onOpenKeyboard = { push(Routes.KEYBOARD) })
+                route == Routes.KEYBOARD -> KeyboardSetupScreen(onBack = ::pop)
                 else -> NotesRoute(
                     onOpen = { id -> push(Routes.editor(id)) },
                     onOpenSettings = { push(Routes.SETTINGS) },

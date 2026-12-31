@@ -12,6 +12,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -234,7 +235,7 @@ class AppFlowUiTest {
         rule.waitForIdle()
         assertEquals(CorrectionMode.STRIKE, app.settingsRepo.settings.value.correction)
         rule.onNodeWithTag("sw_erase").performClick() // and back on
-        rule.onNodeWithTag("theme_CHARCOAL").performClick()
+        rule.onNodeWithTag("theme_CHARCOAL").performScrollTo().performClick()
         rule.waitForIdle()
         val s = app.settingsRepo.settings.value
         assertFalse(s.sound)

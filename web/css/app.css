@@ -174,18 +174,20 @@ button:focus-visible, input:focus-visible { outline: 2px solid #FFC27A; outline-
 .outlined-button { width: 100%; height: 40px; border-radius: 20px; border: 1px solid; font: 700 14px var(--courier); }
 
 /* ----------------------------------------------------------------- typewriter keyboard */
-.tw-keys { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; padding: 8px 6px 10px; background: var(--tw-base); border-top: 1px solid var(--tw-edge); box-shadow: 0 -8px 18px var(--tw-shadow); transition: transform 70ms ease; touch-action: manipulation; }
-.tw-keys.desktop { pointer-events: none; padding-bottom: 14px; }
-.tw-bars { display: flex; justify-content: center; gap: 5px; height: 28px; margin-bottom: 4px; }
-.tw-bar { width: 7px; height: 26px; border-radius: 4px 4px 2px 2px; background: linear-gradient(90deg, #5c6168, var(--tw-bar), #3e4348); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35); }
+.tw-keys { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; padding: 10px 6px 12px; background: linear-gradient(180deg, color-mix(in srgb, var(--tw-base) 88%, white), var(--tw-base) 40%, var(--tw-edge)); border-top: 1px solid var(--tw-edge); box-shadow: 0 -10px 22px var(--tw-shadow); transition: transform 70ms ease; touch-action: manipulation; }
+.tw-keys.desktop { pointer-events: none; padding-bottom: 16px; }
+.tw-plate { align-self: center; margin: 0 auto 4px; padding: 2px 14px; border-radius: 4px; background: linear-gradient(180deg, #efe8d8, #b7b0a2); color: #302820; font: 700 11px "Special Elite", serif; letter-spacing: 0.14em; width: max-content; }
+.tw-bars { display: flex; justify-content: center; align-items: flex-end; gap: 6px; height: 36px; margin-bottom: 2px; }
+.tw-bar { width: 6px; height: 28px; border-radius: 4px 4px 2px 2px; background: linear-gradient(90deg, #5c6168, var(--tw-bar), #3e4348); box-shadow: inset 0 1px 0 rgba(255,255,255,0.4); transform-origin: bottom center; transition: transform 80ms ease; }
+.tw-bar.strike { transform: translateY(-10px) rotate(-8deg); }
 .tw-row { display: flex; justify-content: center; align-items: center; gap: 5px; margin: 4px 0; }
 .tw-keys.rtl .tw-row { flex-direction: row-reverse; }
-.tw-key, .tw-space { border: 3px solid var(--tw-rim); background: var(--tw-face); color: var(--tw-ink); box-shadow: 0 2px 0 var(--tw-rim), 0 3px 4px var(--tw-shadow); font-family: "Noto Naskh Arabic", "Noto Sans", var(--courier); }
+.tw-key, .tw-space { border: 3px solid var(--tw-rim); background: radial-gradient(circle at 50% 32%, #fffdf6, var(--tw-face) 62%); color: var(--tw-ink); box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 3px 0 var(--tw-rim), 0 5px 6px var(--tw-shadow); font-family: "Special Elite", "Noto Naskh Arabic", serif; transition: transform 70ms ease, box-shadow 70ms ease, filter 70ms ease; }
 .tw-key { width: min(32px, 7.4vw); height: min(32px, 7.4vw); border-radius: 50%; font-size: 13px; line-height: 1; padding: 0; }
 .tw-fn { width: 42px; border-radius: 16px; font-size: 12px; }
 .tw-back { background: var(--tw-back); color: var(--tw-back-ink); border-color: #6d1515; }
 .tw-space { width: min(46vw, 220px); height: 34px; border-radius: 18px; background: var(--tw-space); }
-.tw-key.down, .tw-space.down { transform: scale(0.9); box-shadow: 0 0 0 var(--tw-rim); }
+.tw-key.down, .tw-space.down { transform: translateY(5px); filter: brightness(0.9); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 0 0 var(--tw-rim), 0 1px 2px var(--tw-shadow); }
 .tw-keys.desktop .tw-key { width: 36px; height: 36px; font-size: 14px; }
 .tw-keys.desktop .tw-space { width: 280px; }
 .theme-picks { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0 4px; }
