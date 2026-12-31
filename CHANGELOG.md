@@ -2,6 +2,10 @@
 
 All notable changes to Platen. Android `versionName` / `versionCode` in brackets.
 
+## 4.3 [9] — 2026-12-31
+- Platen is also a phone keyboard. Enable it in Android keyboard settings, then choose Platen in the keyboard picker. It types in English, Persian and Arabic in other apps.
+- The typewriter keys have chrome rings, cream glass faces and a visible downward press, with the matching typebar swinging up.
+
 ## 4.2 [8] — 2026-12-31
 - Optional typewriter mode. On a phone, Platen’s own round keys replace the system keyboard.
   On a computer, a drawn machine follows the physical keys. English, Persian and Arabic layouts,

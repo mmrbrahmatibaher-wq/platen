@@ -49,7 +49,7 @@ import com.mahdi.platen.ui.theme.paletteFor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit, onBack: () -> Unit, onOpenStudio: () -> Unit) {
+fun SettingsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit, onBack: () -> Unit, onOpenStudio: () -> Unit, onOpenKeyboard: () -> Unit = {}) {
     val p = LocalPalette.current
     Column(
         Modifier.fillMaxSize().background(p.background).statusBarsPadding().navigationBarsPadding(),
@@ -82,9 +82,15 @@ fun SettingsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Uni
                 Spacer(Modifier.height(8.dp))
                 ToggleRow(
                     "Typewriter mode",
-                    "Platen’s own keys replace the system keyboard. Turn this off to type with the normal keyboard.",
+                    "Platen’s own keys replace the system keyboard inside the app. Turn this off to type with the normal keyboard.",
                     settings.typewriterMode, "sw_typewriter",
                 ) { v -> onChange { it.copy(typewriterMode = v) } }
+                Text(
+                    "Set up Platen as the phone keyboard",
+                    color = p.onBackground,
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenKeyboard).padding(vertical = 10.dp).testTag("open_keyboard_setup"),
+                )
+                Text("پلاتن را صفحه‌کلید گوشی کن. در تنظیمات نام آن فقط «پلاتن» است.", color = p.muted, style = MaterialTheme.typography.bodySmall)
                 ToggleRow("Typewriter click", "A click and a short tick for the typewriter keys", settings.typewriterClick, "sw_tw_click", enabled = settings.typewriterMode) { v ->
                     onChange { it.copy(typewriterClick = v) }
                 }
