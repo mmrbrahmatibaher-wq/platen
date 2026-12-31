@@ -1,6 +1,6 @@
 # Publishes GitHub release v4.1 once.
-# The APK built here is signed with the debug key unless a release keystore is configured.
-# Later pushes to main skip the job when that release already has every asset.
+# The signed APK lives on the orphan branch release-assets/v4.1, not on main.
+# Later pushes to main skip the job when that release already has the signed APK and the other assets.
 name: Release v4.1
 
 on:
@@ -18,17 +18,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Skip when v4.1 already has every asset
+      - name: Skip when v4.1 already has the signed APK and the other assets
         id: existing
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v4.1 --json assets --jq '.assets[].name' > /tmp/assets.txt 2>/dev/null; then
-            if grep -qx 'Platen-4.1.apk' /tmp/assets.txt \
-              && grep -qx 'Platen-4.1-windows.zip' /tmp/assets.txt \
-              && grep -qx 'platen-web.zip' /tmp/assets.txt; then
+          if gh release view v4.1 --json assets > /tmp/release.json 2>/dev/null; then
+            apk=$(jq -r '.assets[] | select(.name=="Platen-4.1.apk") | .digest' /tmp/release.json)
+            if [ "$apk" = "sha256:d9a5c0c7e3ff10041ae6cba7d8d0ddede7fa2c8cf4bf26c362ba6b3efbfae246" ] \
+              && jq -e '.assets[] | select(.name=="Platen-4.1-windows.zip")' /tmp/release.json >/dev/null \
+              && jq -e '.assets[] | select(.name=="platen-web.zip")' /tmp/release.json >/dev/null; then
               echo "skip=true" >> "$GITHUB_OUTPUT"
-              echo "Release v4.1 already has every asset."
+              echo "Release v4.1 already has the signed APK and the other assets."
               exit 0
             fi
           fi
@@ -38,21 +39,6 @@ jobs:
         if: steps.existing.outputs.skip != 'true'
         with:
           node-version: 20
-
-      - uses: actions/setup-java@v4
-        if: steps.existing.outputs.skip != 'true'
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Prepare the Android SDK already on the runner
-        if: steps.existing.outputs.skip != 'true'
-        run: |
-          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "sdk.dir=$SDK" > android/local.properties
-          SM="$(find "$SDK/cmdline-tools" -name sdkmanager | head -1)"
-          yes | "$SM" --licenses >/dev/null || true
-          "$SM" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Web tests
         if: steps.existing.outputs.skip != 'true'
@@ -73,12 +59,12 @@ jobs:
           curl -fsSL -o /tmp/electron-win.zip https://github.com/electron/electron/releases/download/v33.2.1/electron-v33.2.1-win32-x64.zip
           ELECTRON_ZIP=/tmp/electron-win.zip ZIP="$GITHUB_WORKSPACE/Platen-4.1-windows.zip" bash windows/build-portable.sh
 
-      - name: Build the Android APK
+      - name: Fetch and verify the signed APK
         if: steps.existing.outputs.skip != 'true'
-        working-directory: android
         run: |
-          ./gradlew assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Platen-4.1.apk"
+          git fetch origin release-assets/v4.1
+          git show origin/release-assets/v4.1:Platen-4.1.apk > Platen-4.1.apk
+          echo "d9a5c0c7e3ff10041ae6cba7d8d0ddede7fa2c8cf4bf26c362ba6b3efbfae246  Platen-4.1.apk" | sha256sum -c
 
       - name: Publish release v4.1
         if: steps.existing.outputs.skip != 'true'
