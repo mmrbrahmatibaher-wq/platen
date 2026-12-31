@@ -215,7 +215,7 @@ class App {
           toggle('Lamp on', null, s.lampOn, 'sw_lamp', (v) => upd(() => ({ lampOn: v }))),
           sliderRow('Warmth', 'lampWarmth', 'set_warmth'), sliderRow('Intensity', 'lampIntensity', 'set_intensity'), sliderRow('Beam', 'lampBeam', 'set_beam')),
         ...section('Credits', h('div', { class: 'row-sub credits', 'data-tag': 'credits', style: { color: p.muted }, text: CREDITS })),
-        h('div', { class: 'row-sub', style: { color: p.muted, padding: '16px 8px 0' } }, 'Platen web \u00B7 v4.0 \u00B7 notes stay in this browser (localStorage).')));
+        h('div', { class: 'row-sub', style: { color: p.muted, padding: '16px 8px 0' } }, 'Platen web \u00B7 v4.1 \u00B7 notes stay in this browser (localStorage).')));
     this.root.append(screen);
     return { unmount() {} };
   }

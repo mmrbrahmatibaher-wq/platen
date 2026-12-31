@@ -1,8 +1,8 @@
 package com.mahdi.platen.domain
 
 /**
- * Sheet layout. Pure Latin paragraphs keep the typewriter cell grid. Every other script wraps by
- * real shaped width so the line fills the sheet up to the far margin.
+ * Sheet layout. With a measurer, every script wraps by shaped width so the line fills the
+ * sheet up to the far margin. Without one, Latin falls back to the typewriter cell grid.
  */
 class SheetLayout private constructor(
     val columns: Int,
@@ -46,7 +46,7 @@ class SheetLayout private constructor(
                 var pEnd = i
                 while (pEnd < n && !glyphs[pEnd].isNewline) pEnd++
                 val rtl = paragraphRtl(glyphs, i, pEnd)
-                val useMeasure = measure != null && !latinOnly(glyphs, i, pEnd)
+                val useMeasure = measure != null
                 lastMeasured = useMeasure
                 row = if (!useMeasure) layoutCells(glyphs, i, pEnd, cpl, cellW, rows, cols, widths, xs, ws, rtlAt, rtl, row)
                 else layoutMeasured(glyphs, i, pEnd, span, measure!!, rtl, rows, cols, xs, ws, rtlAt, row)
@@ -171,18 +171,19 @@ class SheetLayout private constructor(
                 placeMeasured(glyphs, line, lineWidth, measure, rtl, rows, cols, xs, ws, rtlAt, row)
                 row++; line.clear()
             }
-            fun lineText(extra: Int? = null): String = buildString {
+            fun visible(extra: List<Int> = emptyList()): String = buildString {
                 for (k in line) append(glyphText(glyphs[k]))
-                if (extra != null) append(glyphText(glyphs[extra]))
-            }
+                for (k in extra) append(glyphText(glyphs[k]))
+            }.trimEnd(' ')
             for (word in words) {
                 val solid = word.filter { !glyphs[it].isSpace }
                 val wordW = if (solid.isEmpty()) 0f else measure(solid.joinToString("") { glyphText(glyphs[it]) }, rtl)
-                val currentW = if (line.isEmpty()) 0f else measure(lineText(), rtl)
-                if (line.isNotEmpty() && solid.isNotEmpty() && currentW + wordW > lineWidth + 0.5f && wordW <= lineWidth + 0.5f) flush()
+                // One shaped measurement of the candidate line. Summing pieces overestimates Persian.
+                val candidateW = if (line.isNotEmpty() && solid.isNotEmpty()) measure(visible(word), rtl) else wordW
+                if (line.isNotEmpty() && solid.isNotEmpty() && candidateW > lineWidth + 0.5f && wordW <= lineWidth + 0.5f) flush()
                 if (wordW > lineWidth + 0.5f) {
                     for (k in word) {
-                        if (line.isNotEmpty() && !glyphs[k].isSpace && measure(lineText(k), rtl) > lineWidth + 0.5f) flush()
+                        if (line.isNotEmpty() && !glyphs[k].isSpace && measure(visible(listOf(k)), rtl) > lineWidth + 0.5f) flush()
                         line.add(k)
                     }
                 } else line.addAll(word)
@@ -217,20 +218,6 @@ class SheetLayout private constructor(
         }
 
         fun glyphText(g: Glyph): String = if (g.struck && g.over != null) g.over else g.text
-
-        private fun latinOnly(glyphs: List<Glyph>, from: Int, to: Int): Boolean {
-            for (i in from until to) {
-                val t = glyphs[i].text
-                if (t == "\n") continue
-                var k = 0
-                while (k < t.length) {
-                    val cp = t.codePointAt(k)
-                    if (isRtlChar(cp) || (cp > 0x024F && cp != 0x200C && cp != 0x200D)) return false
-                    k += Character.charCount(cp)
-                }
-            }
-            return true
-        }
 
         private fun paragraphRtl(glyphs: List<Glyph>, from: Int, to: Int): Boolean {
             for (i in from until to) {

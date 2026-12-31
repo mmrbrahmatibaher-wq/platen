@@ -3,7 +3,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ELECTRON_ZIP="${ELECTRON_ZIP:-/tmp/electron-dl/electron.zip}"
-OUT="${OUT:-/tmp/Platen-4.0-windows}"
+OUT="${OUT:-/tmp/Platen-4.1-windows}"
 rm -rf "$OUT" "${OUT}.zip"
 mkdir -p "$OUT"
 unzip -q "$ELECTRON_ZIP" -d "$OUT"
@@ -29,7 +29,7 @@ PY
 # Put the icon inside Platen.exe so Explorer and the taskbar show it.
 npm install --prefix /tmp/platen-resedit resedit >/dev/null
 RESEDIT_ROOT=/tmp/platen-resedit node "$ROOT/windows/embed-icon.mjs" "$OUT/Platen.exe" "$OUT/Platen.ico"
-ZIP="${ZIP:-/tmp/Platen-4.0-windows.zip}"
+ZIP="${ZIP:-/tmp/Platen-4.1-windows.zip}"
 rm -f "$ZIP"
 ( cd "$(dirname "$OUT")" && zip -qr "$ZIP" "$(basename "$OUT")" )
 echo "wrote $ZIP"

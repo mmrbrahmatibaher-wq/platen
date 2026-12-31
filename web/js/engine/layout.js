@@ -1,5 +1,5 @@
-// Sheet layout. Pure Latin paragraphs keep the typewriter cell grid. Every other script wraps
-// by real shaped width so the line fills the sheet up to the far margin.
+// Sheet layout. With a measurer, every script wraps by shaped width so the line fills the
+// sheet up to the far margin. Without one, Latin falls back to the typewriter cell grid.
 import { isNewline, isSpace } from './glyph.js';
 
 const RTL_RE = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]|\uD802[\uDC00-\uDFFF]|\uD83A[\uDC00-\uDFFF]/;
@@ -18,19 +18,6 @@ export function isRtlChar(ch) { return RTL_RE.test(ch); }
 export function glyphText(g) {
   if (g.s && g.o != null) return g.o;
   return g.c;
-}
-
-function latinOnly(glyphs, from, to) {
-  for (let i = from; i < to; i++) {
-    const t = glyphs[i].c;
-    if (t === '\n') continue;
-    for (const ch of t) {
-      const cp = ch.codePointAt(0);
-      if (isRtlChar(ch)) return false;
-      if (cp > 0x024f && cp !== 0x200c && cp !== 0x200d) return false;
-    }
-  }
-  return true;
 }
 
 function paragraphRtl(glyphs, from, to) {
@@ -68,7 +55,7 @@ export function sheetLayout(glyphs, columns, cursor = glyphs.length, opts = {}) 
     let pEnd = i;
     while (pEnd < n && !isNewline(glyphs[pEnd])) pEnd++;
     const rtl = paragraphRtl(glyphs, i, pEnd);
-    const useMeasure = !!(measure && !latinOnly(glyphs, i, pEnd));
+    const useMeasure = !!measure;
     lastMeasured = useMeasure;
     if (!useMeasure) row = layoutCells(glyphs, i, pEnd, cpl, cell, rows, cols, widths, xs, ws, rtlAt, rtl, row);
     else row = layoutMeasured(glyphs, i, pEnd, lineWidth, measure, rtl, rows, cols, xs, ws, rtlAt, row);
@@ -155,21 +142,21 @@ function layoutMeasured(glyphs, from, to, lineWidth, measure, rtl, rows, cols, x
     row += 1;
     line = [];
   };
-  const lineText = (extra) => {
-    const idx = extra ? line.concat(extra) : line;
+  const visible = (idx) => {
     if (!idx.length) return '';
-    return runText(glyphs, idx[0], idx[idx.length - 1] + 1);
+    return runText(glyphs, idx[0], idx[idx.length - 1] + 1).replace(/ +$/, '');
   };
-
   for (const word of words) {
     const solid = word.filter((k) => !isSpace(glyphs[k]));
     const wordW = solid.length ? measure(solid.map((k) => glyphText(glyphs[k])).join(''), rtl) : 0;
-    const currentW = line.length ? measure(lineText(), rtl) : 0;
-    if (line.length && solid.length && currentW + wordW > lineWidth + 0.5 && wordW <= lineWidth + 0.5) flush();
+    // Measure the candidate line as one shaped run. Adding separately measured widths
+    // overestimates Persian, where joined letters are narrower than the pieces.
+    const candidateW = line.length && solid.length ? measure(visible(line.concat(word)), rtl) : wordW;
+    if (line.length && solid.length && candidateW > lineWidth + 0.5 && wordW <= lineWidth + 0.5) flush();
     if (wordW > lineWidth + 0.5) {
       for (const k of word) {
         if (line.length && !isSpace(glyphs[k])) {
-          const w = measure(lineText([k]), rtl);
+          const w = measure(visible(line.concat([k])), rtl);
           if (w > lineWidth + 0.5) flush();
         }
         line.push(k);

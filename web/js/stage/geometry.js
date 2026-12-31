@@ -31,7 +31,9 @@ export function stageGeometry(widthPx, heightPx, density = 1, fontScale = 1, por
   };
   g.paperRight = paperLeft + paperWidth;
   g.paperCenterX = paperLeft + paperWidth / 2;
-  g.textRight = textLeft + columns * cell;
+  // The line runs margin to margin. Flooring to whole cells would leave a unused strip
+  // that Persian lines, drawn from the right, would show as a gap at the line end.
+  g.textRight = g.paperRight - margin;
   g.carriageTop = rodCenter - carH / 2;
   g.carriageBottom = rodCenter + carH / 2;
   g.leverTop = g.carriageTop - 39 * unit;

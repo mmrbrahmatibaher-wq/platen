@@ -52,7 +52,7 @@ class StageGeometry private constructor(
 ) {
     val paperRight: Float get() = paperLeft + paperWidth
     val paperCenterX: Float get() = paperLeft + paperWidth / 2f
-    val textRight: Float get() = textLeft + columns * cell
+    val textRight: Float get() = paperRight - paperWidth * 0.055f
     val carriageTop: Float get() = rodCenter - carriageHeight / 2
     val carriageBottom: Float get() = rodCenter + carriageHeight / 2
     val leverTop: Float get() = carriageTop - 39f * unit
