@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Skip when v4.3 already has every asset
+      - name: Publish v4.3 again when this build adds keyboard features
         id: existing
         env:
           GH_TOKEN: ${{ github.token }}
@@ -27,8 +27,8 @@ jobs:
             if grep -qx 'Platen-4.3.apk' /tmp/assets.txt \
               && grep -qx 'Platen-4.3-windows.zip' /tmp/assets.txt \
               && grep -qx 'platen-web.zip' /tmp/assets.txt; then
-              echo "skip=true" >> "$GITHUB_OUTPUT"
-              echo "Release v4.3 already has every asset."
+              echo "skip=false" >> "$GITHUB_OUTPUT"
+              echo "Replacing v4.3 assets with this build."
               exit 0
             fi
           fi
