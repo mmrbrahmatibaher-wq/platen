@@ -35,8 +35,22 @@ class TypewriterKeyboardView(
         fun onEnter()
         fun onLanguage(lang: String)
         fun onPicker()
-        fun onFeedback()
+        fun onFeedback(kind: String)
+        fun onSuggestion(word: String) {}
+        fun onSettings() {}
+        fun onMic() {}
+        fun onStopDictation() {}
     }
+
+    var keyScale: Float = 1f
+        set(value) { field = value.coerceIn(0.85f, 1.15f); rebuild(); invalidate() }
+    var suggestions: List<String> = emptyList()
+        set(value) { field = value; rebuild(); invalidate() }
+    var dictating: Boolean = false
+        set(value) { field = value; invalidate() }
+    var voiceLevel: Float = 0f
+        set(value) { field = value; invalidate() }
+    var waveStyle: String = "blackwater"
 
     private data class Slot(val rect: RectF, val label: String, val kind: String, val payload: String = label)
 
@@ -75,7 +89,7 @@ class TypewriterKeyboardView(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
-        val h = (248 * resources.displayMetrics.density).toInt()
+        val h = (292 * resources.displayMetrics.density).toInt()
         setMeasuredDimension(w, h)
     }
 
@@ -87,9 +101,9 @@ class TypewriterKeyboardView(
         val d = resources.displayMetrics.density
         val rtl = KeyLayouts.language(lang).rtl && !symbols
         val rows = KeyLayouts.rows(lang, shift || caps, symbols)
-        val top = 78 * d
+        val top = 108 * d
         val longest = rows.mapIndexed { i, row -> row.size + if (i == 2) 3 else 0 }.maxOrNull() ?: 10
-        val key = min(34 * d, (width - 18 * d) / longest)
+        val key = min(34 * d, (width - 18 * d) / longest) * keyScale
         val gap = 3 * d
         rows.forEachIndexed { ri, row ->
             val labels = if (rtl) row.reversed() else row
@@ -132,10 +146,11 @@ class TypewriterKeyboardView(
         canvas.translate(0f, thunk)
         drawBody(canvas, d)
         drawBars(canvas, d)
-        drawPlate(canvas, d)
+        drawTopBar(canvas, d)
         val now = SystemClock.uptimeMillis()
         slots.forEachIndexed { i, slot ->
             val down = i == pressed && now - pressAt < 160
+            drawStem(canvas, slot, down, d)
             drawKey(canvas, slot, down, d)
         }
         canvas.restore()
@@ -166,7 +181,9 @@ class TypewriterKeyboardView(
         for (i in 0 until 15) {
             val t = (i / 14f) - 0.5f
             val angle = Math.toRadians((-78 + t * 156).toDouble())
-            val lift = if (i == struckBar) 10 * d else 0f
+            val lift = if (pressed >= 0 && i == (pressed % 15)) 16 * d else if (i == struckBar) 10 * d else 0f
+            // comb grooves
+            stroke.strokeWidth = 1f * d
             val x = cx + sin(angle).toFloat() * radius
             val y = cy - cos(angle).toFloat() * (18 * d) - lift
             stroke.strokeWidth = 3.2f * d
@@ -177,15 +194,61 @@ class TypewriterKeyboardView(
         }
     }
 
-    private fun drawPlate(canvas: Canvas, d: Float) {
-        val plate = RectF(width / 2f - 46 * d, 8 * d, width / 2f + 46 * d, 28 * d)
-        fill.shader = LinearGradient(plate.left, plate.top, plate.left, plate.bottom, Color.rgb(232, 226, 210), Color.rgb(168, 160, 146), Shader.TileMode.CLAMP)
-        canvas.drawRoundRect(plate, 4 * d, 4 * d, fill)
+    private fun drawTopBar(canvas: Canvas, d: Float) {
+        fill.color = Color.argb(40, 0, 0, 0)
+        canvas.drawRect(0f, 0f, width.toFloat(), 36 * d, fill)
+        text.typeface = latin
+        text.textSize = 16 * d
+        text.color = theme.ink.toArgbCompat()
+        canvas.drawText("⌨", 22 * d, 24 * d, text)
+        canvas.drawText(if (dictating) "■" else "♩", width - 22 * d, 24 * d, text)
+        if (dictating) {
+            fill.color = Color.rgb(210, 40, 40)
+            val pulse = 4 * d + (SystemClock.uptimeMillis() % 700) / 700f * 3 * d
+            canvas.drawCircle(width / 2f - 36 * d, 18 * d, pulse, fill)
+            text.textSize = 12 * d
+            canvas.drawText(KeyLayouts.language(lang).label, width / 2f + 8 * d, 22 * d, text)
+            drawWave(canvas, d)
+        } else {
+            suggestions.forEachIndexed { i, word ->
+                val x = width * (i + 1) / (suggestions.size + 1f)
+                text.textSize = 13 * d
+                text.color = theme.ink.toArgbCompat()
+                canvas.drawText(word, x, 24 * d, text)
+            }
+        }
+    }
+
+    private fun drawWave(canvas: Canvas, d: Float) {
+        val mid = 52 * d
+        stroke.strokeWidth = 2 * d
+        stroke.color = when (waveStyle) {
+            "redbow" -> Color.rgb(190, 40, 40)
+            else -> Color.rgb(20, 20, 20)
+        }
+        var x = 12 * d
+        var prevY = mid
+        while (x < width - 12 * d) {
+            val y = mid + sin((x / 18f) + SystemClock.uptimeMillis() / 180f) * (6 * d + voiceLevel * 16 * d)
+            if (waveStyle == "blackwater") {
+                fill.color = Color.argb(180, 10, 10, 10)
+                canvas.drawCircle(x, y, 2.2f * d + voiceLevel * 3 * d, fill)
+            } else {
+                canvas.drawLine(x - 8 * d, prevY, x, y, stroke)
+            }
+            prevY = y
+            x += 8 * d
+        }
+    }
+
+    private fun drawStem(canvas: Canvas, slot: Slot, down: Boolean, d: Float) {
+        if (slot.kind == "space") return
+        val travel = if (down) 7f * d else 0f
+        val cx = slot.rect.centerX()
+        val top = slot.rect.bottom - 2 * d + travel
+        fill.shader = LinearGradient(cx - 5 * d, top, cx + 5 * d, top, Color.rgb(210, 210, 214), Color.rgb(90, 94, 100), Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(RectF(cx - 5 * d, top, cx + 5 * d, top + 10 * d), 2 * d, 2 * d, fill)
         fill.shader = null
-        text.typeface = legendFace
-        text.textSize = 11 * d
-        text.color = Color.rgb(48, 40, 32)
-        canvas.drawText("PLATEN", plate.centerX(), plate.centerY() + 4 * d, text)
     }
 
     private fun drawKey(canvas: Canvas, slot: Slot, down: Boolean, d: Float) {
@@ -212,7 +275,20 @@ class TypewriterKeyboardView(
         fill.shader = null
         fill.color = Color.argb(70, 255, 255, 255)
         canvas.drawOval(RectF(face.left + face.width() * 0.18f, face.top + 2 * d, face.right - face.width() * 0.18f, face.top + face.height() * 0.42f), fill)
-        if (slot.label.isNotEmpty()) {
+        if (slot.kind == "space") {
+            stroke.color = Color.argb(90, 80, 80, 80)
+            stroke.strokeWidth = 1.4f * d
+            var yy = face.top + 6 * d
+            while (yy < face.bottom - 4 * d) {
+                canvas.drawLine(face.left + 10 * d, yy, face.right - 10 * d, yy, stroke)
+                yy += 4 * d
+            }
+        }
+        if (slot.kind == "back") {
+            text.color = Color.WHITE
+            text.textSize = 16 * d
+            canvas.drawText("×", face.centerX(), face.centerY() + 5 * d, text)
+        } else if (slot.label.isNotEmpty()) {
             val rtl = slot.label.any { it.code > 0x0600 }
             text.typeface = if (rtl) naskh else latin
             text.textSize = if (slot.label.length > 2) 10 * d else 15 * d
@@ -224,6 +300,10 @@ class TypewriterKeyboardView(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (event.y < 36 * resources.displayMetrics.density) {
+                    handleTopTap(event.x)
+                    return true
+                }
                 val i = hit(event.x, event.y)
                 if (i < 0) return true
                 pressed = i
@@ -233,7 +313,7 @@ class TypewriterKeyboardView(
                 fire(slots[i])
                 if (slots[i].kind == "back") startRepeat()
                 if (slots[i].kind == "lang") langDownAt = pressAt
-                listener.onFeedback()
+                listener.onFeedback(slots[i].kind)
                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 invalidate()
             }
@@ -283,6 +363,23 @@ class TypewriterKeyboardView(
     private fun stopRepeat() {
         repeat?.let { handler.removeCallbacks(it) }
         repeat = null
+    }
+
+    private fun handleTopTap(x: Float) {
+        val d = resources.displayMetrics.density
+        when {
+            x < 44 * d -> listener.onSettings()
+            x > width - 44 * d -> if (dictating) listener.onStopDictation() else listener.onMic()
+            dictating -> listener.onStopDictation()
+            suggestions.isNotEmpty() -> {
+                val i = ((x / width) * suggestions.size).toInt().coerceIn(0, suggestions.lastIndex)
+                listener.onSuggestion(suggestions[i])
+            }
+        }
+    }
+
+    fun ghostPress(label: String) {
+        previewPress(label)
     }
 
     private fun hit(x: Float, y: Float): Int = slots.indexOfFirst { it.rect.contains(x, y) }

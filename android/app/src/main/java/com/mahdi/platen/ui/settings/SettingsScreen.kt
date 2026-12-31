@@ -49,7 +49,7 @@ import com.mahdi.platen.ui.theme.paletteFor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit, onBack: () -> Unit, onOpenStudio: () -> Unit, onOpenKeyboard: () -> Unit = {}) {
+fun SettingsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit, onBack: () -> Unit, onOpenStudio: () -> Unit, onOpenKeyboard: () -> Unit = {}, onOpenAppearance: () -> Unit = {}) {
     val p = LocalPalette.current
     Column(
         Modifier.fillMaxSize().background(p.background).statusBarsPadding().navigationBarsPadding(),
@@ -91,6 +91,7 @@ fun SettingsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Uni
                     modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenKeyboard).padding(vertical = 10.dp).testTag("open_keyboard_setup"),
                 )
                 Text("پلاتن را صفحه‌کلید گوشی کن. در تنظیمات نام آن فقط «پلاتن» است.", color = p.muted, style = MaterialTheme.typography.bodySmall)
+                Text("Appearance", color = p.onBackground, modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenAppearance).padding(vertical = 10.dp).testTag("open_appearance"))
                 ToggleRow("Typewriter click", "A click and a short tick for the typewriter keys", settings.typewriterClick, "sw_tw_click", enabled = settings.typewriterMode) { v ->
                     onChange { it.copy(typewriterClick = v) }
                 }

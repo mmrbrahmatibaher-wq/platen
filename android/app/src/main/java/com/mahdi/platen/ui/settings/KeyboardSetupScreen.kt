@@ -74,6 +74,12 @@ fun KeyboardSetupScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Text("Step 1. Enable Platen.", color = p.onBackground)
             Text("گام ۱. پلاتن را فعال کن.", color = p.muted)
+            val mic = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
+            Button(
+                onClick = { mic.launch(android.Manifest.permission.RECORD_AUDIO) },
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("ime_mic"),
+                shape = RoundedCornerShape(16.dp),
+            ) { Text("Allow microphone for dictation") }
             Button(
                 onClick = { context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("ime_enable"),
