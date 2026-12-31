@@ -45,8 +45,14 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
+      - name: Prepare the Android SDK already on the runner
         if: steps.existing.outputs.skip != 'true'
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "sdk.dir=$SDK" > android/local.properties
+          SM="$(find "$SDK/cmdline-tools" -name sdkmanager | head -1)"
+          yes | "$SM" --licenses >/dev/null || true
+          "$SM" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Web tests
         if: steps.existing.outputs.skip != 'true'
