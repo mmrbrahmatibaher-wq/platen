@@ -213,6 +213,18 @@ class EditorViewModel(
         if (e != TypeEvent.BACKSPACE) changed()
     }
 
+    /** One key from the on-screen typewriter keyboard. */
+    fun typeKey(text: String) {
+        if (_state.value.loading || _state.value.missing || printing) return
+        val events = mutableListOf<TypeEvent>()
+        val print = typeWithHooks(text, events)
+        if (events.isEmpty()) return
+        emit(events)
+        publish(null, stroke = true)
+        changed()
+        print?.let(::autoType)
+    }
+
     /** Types a whole string at once, e.g. a starter prompt. */
     fun insertText(text: String) {
         if (_state.value.loading || _state.value.missing || printing) return

@@ -172,3 +172,21 @@ button:focus-visible, input:focus-visible { outline: 2px solid #FFC27A; outline-
 .feature { display: flex; align-items: flex-start; gap: 10px; }
 .filled-button { width: 100%; height: 52px; border-radius: 26px; font: 700 14px var(--courier); }
 .outlined-button { width: 100%; height: 40px; border-radius: 20px; border: 1px solid; font: 700 14px var(--courier); }
+
+/* ----------------------------------------------------------------- typewriter keyboard */
+.tw-keys { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; padding: 8px 6px 10px; background: var(--tw-base); border-top: 1px solid var(--tw-edge); box-shadow: 0 -8px 18px var(--tw-shadow); transition: transform 70ms ease; touch-action: manipulation; }
+.tw-keys.desktop { pointer-events: none; padding-bottom: 14px; }
+.tw-bars { display: flex; justify-content: center; gap: 5px; height: 28px; margin-bottom: 4px; }
+.tw-bar { width: 7px; height: 26px; border-radius: 4px 4px 2px 2px; background: linear-gradient(90deg, #5c6168, var(--tw-bar), #3e4348); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35); }
+.tw-row { display: flex; justify-content: center; align-items: center; gap: 5px; margin: 4px 0; }
+.tw-keys.rtl .tw-row { flex-direction: row-reverse; }
+.tw-key, .tw-space { border: 3px solid var(--tw-rim); background: var(--tw-face); color: var(--tw-ink); box-shadow: 0 2px 0 var(--tw-rim), 0 3px 4px var(--tw-shadow); font-family: "Noto Naskh Arabic", "Noto Sans", var(--courier); }
+.tw-key { width: min(32px, 7.4vw); height: min(32px, 7.4vw); border-radius: 50%; font-size: 13px; line-height: 1; padding: 0; }
+.tw-fn { width: 42px; border-radius: 16px; font-size: 12px; }
+.tw-back { background: var(--tw-back); color: var(--tw-back-ink); border-color: #6d1515; }
+.tw-space { width: min(46vw, 220px); height: 34px; border-radius: 18px; background: var(--tw-space); }
+.tw-key.down, .tw-space.down { transform: scale(0.9); box-shadow: 0 0 0 var(--tw-rim); }
+.tw-keys.desktop .tw-key { width: 36px; height: 36px; font-size: 14px; }
+.tw-keys.desktop .tw-space { width: 280px; }
+.theme-picks { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0 4px; }
+.theme-pick { border: 1px solid; border-radius: 999px; padding: 4px 10px; font: 12px var(--courier); }

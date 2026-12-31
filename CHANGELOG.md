@@ -2,6 +2,11 @@
 
 All notable changes to Platen. Android `versionName` / `versionCode` in brackets.
 
+## 4.2 [8] — 2026-12-31
+- Optional typewriter mode. On a phone, Platen’s own round keys replace the system keyboard.
+  On a computer, a drawn machine follows the physical keys. English, Persian and Arabic layouts,
+  five keyboard themes, and a click toggle. Turn the mode off to use the normal keyboard again.
+
 ## 4.1 [7] — 2026-12-31
 - Persian, English and mixed lines wrap by the shaped width of the whole line and run to the
   5.5% margin on both sides. A word stays on the line when it fits; a word longer than the
