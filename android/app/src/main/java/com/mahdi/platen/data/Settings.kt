@@ -32,13 +32,6 @@ data class Settings(
     val lampBeam: Float = 0.5f,
     /** Decorative enamel pins on the machine body. */
     val charms: Boolean = true,
-    val typewriterMode: Boolean = false,
-    val keyTheme: String = "classic",
-    val keyboardLang: String = "en",
-    val typewriterClick: Boolean = true,
-    val keyboardSize: Float = 1f,
-    val bellOnEnter: Boolean = true,
-    val waveStyle: String = "blackwater",
 ) {
     val backspaceErases: Boolean get() = correction == CorrectionMode.DELETE
 }
@@ -73,13 +66,6 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
         val intensity = floatPreferencesKey("lamp_intensity")
         val beam = floatPreferencesKey("lamp_beam")
         val charms = booleanPreferencesKey("charms")
-        val typewriterMode = booleanPreferencesKey("typewriter_mode")
-        val keyTheme = stringPreferencesKey("key_theme")
-        val keyboardLang = stringPreferencesKey("keyboard_lang")
-        val typewriterClick = booleanPreferencesKey("typewriter_click")
-        val keyboardSize = floatPreferencesKey("keyboard_size")
-        val bellOnEnter = booleanPreferencesKey("bell_on_enter")
-        val waveStyle = stringPreferencesKey("wave_style")
     }
 
     private fun read(p: Preferences): Settings {
@@ -97,13 +83,6 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
             lampIntensity = p[K.intensity] ?: d.lampIntensity,
             lampBeam = p[K.beam] ?: d.lampBeam,
             charms = p[K.charms] ?: d.charms,
-            typewriterMode = p[K.typewriterMode] ?: d.typewriterMode,
-            keyTheme = p[K.keyTheme] ?: d.keyTheme,
-            keyboardLang = p[K.keyboardLang] ?: d.keyboardLang,
-            typewriterClick = p[K.typewriterClick] ?: d.typewriterClick,
-            keyboardSize = p[K.keyboardSize] ?: d.keyboardSize,
-            bellOnEnter = p[K.bellOnEnter] ?: d.bellOnEnter,
-            waveStyle = p[K.waveStyle] ?: d.waveStyle,
         )
     }
 
@@ -125,13 +104,6 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
             p[K.intensity] = n.lampIntensity.coerceIn(0f, 1f)
             p[K.beam] = n.lampBeam.coerceIn(0f, 1f)
             p[K.charms] = n.charms
-            p[K.typewriterMode] = n.typewriterMode
-            p[K.keyTheme] = n.keyTheme
-            p[K.keyboardLang] = n.keyboardLang
-            p[K.typewriterClick] = n.typewriterClick
-            p[K.keyboardSize] = n.keyboardSize.coerceIn(0.85f, 1.15f)
-            p[K.bellOnEnter] = n.bellOnEnter
-            p[K.waveStyle] = n.waveStyle
         }
     }
 }

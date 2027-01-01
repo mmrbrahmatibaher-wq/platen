@@ -49,7 +49,7 @@ import com.mahdi.platen.ui.theme.paletteFor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit, onBack: () -> Unit, onOpenStudio: () -> Unit, onOpenKeyboard: () -> Unit = {}, onOpenAppearance: () -> Unit = {}) {
+fun SettingsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit, onBack: () -> Unit, onOpenStudio: () -> Unit) {
     val p = LocalPalette.current
     Column(
         Modifier.fillMaxSize().background(p.background).statusBarsPadding().navigationBarsPadding(),
@@ -78,46 +78,6 @@ fun SettingsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Uni
                 Spacer(Modifier.height(8.dp))
                 ToggleRow("Autocorrect", "Off: every keystroke lands exactly as typed", settings.autocorrect, "sw_autocorrect") { v ->
                     onChange { it.copy(autocorrect = v) }
-                }
-                Spacer(Modifier.height(8.dp))
-                ToggleRow(
-                    "Typewriter mode",
-                    "Platen’s own keys replace the system keyboard inside the app. Turn this off to type with the normal keyboard.",
-                    settings.typewriterMode, "sw_typewriter",
-                ) { v -> onChange { it.copy(typewriterMode = v) } }
-                Text(
-                    "Set up Platen as the phone keyboard",
-                    color = p.onBackground,
-                    modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenKeyboard).padding(vertical = 10.dp).testTag("open_keyboard_setup"),
-                )
-                Text("پلاتن را صفحه‌کلید گوشی کن. در تنظیمات نام آن فقط «پلاتن» است.", color = p.muted, style = MaterialTheme.typography.bodySmall)
-                Text("Appearance", color = p.onBackground, modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenAppearance).padding(vertical = 10.dp).testTag("open_appearance"))
-                ToggleRow("Typewriter click", "A click and a short tick for the typewriter keys", settings.typewriterClick, "sw_tw_click", enabled = settings.typewriterMode) { v ->
-                    onChange { it.copy(typewriterClick = v) }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text("Keyboard theme", color = p.muted, style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-                    com.mahdi.platen.ui.keyboard.KeyThemes.all.forEach { theme ->
-                        val selected = settings.keyTheme == theme.id
-                        Text(
-                            theme.label,
-                            color = p.onBackground,
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, if (selected) p.indicator else p.muted, RoundedCornerShape(12.dp)).clickable { onChange { it.copy(keyTheme = theme.id) } }.padding(horizontal = 8.dp, vertical = 4.dp).testTag("keytheme_${theme.id}"),
-                        )
-                    }
-                }
-                Text("Keyboard language", color = p.muted, style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-                    com.mahdi.platen.ui.keyboard.KeyLayouts.languages.forEach { lang ->
-                        val selected = settings.keyboardLang == lang.id
-                        Text(
-                            lang.label,
-                            color = p.onBackground,
-                            modifier = Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, if (selected) p.indicator else p.muted, RoundedCornerShape(12.dp)).clickable { onChange { it.copy(keyboardLang = lang.id) } }.padding(horizontal = 8.dp, vertical = 4.dp).testTag("keylang_${lang.id}"),
-                        )
-                    }
                 }
             }
             Section("Paper & machine") {

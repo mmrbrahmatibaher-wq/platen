@@ -26,9 +26,6 @@ import com.mahdi.platen.appContainer
 import com.mahdi.platen.data.Settings
 import com.mahdi.platen.ui.editor.EditorRoute
 import com.mahdi.platen.ui.notes.NotesRoute
-import com.mahdi.platen.ui.settings.KeyboardAppearanceScreen
-import com.mahdi.platen.ui.settings.KeyboardSetupScreen
-import com.mahdi.platen.ui.settings.WaveSettingsScreen
 import com.mahdi.platen.ui.settings.SettingsScreen
 import com.mahdi.platen.ui.theme.LocalPalette
 import com.mahdi.platen.ui.theme.PlatenTheme
@@ -38,9 +35,6 @@ import kotlinx.coroutines.launch
 object Routes {
     const val LIST = "list"
     const val SETTINGS = "settings"
-    const val KEYBOARD = "keyboard"
-    const val APPEARANCE = "appearance"
-    const val WAVE = "wave"
     const val STUDIO = "studio"
     fun editor(id: Long) = "editor/$id"
     fun editorId(route: String): Long? = route.removePrefix("editor/").takeIf { route.startsWith("editor/") }?.toLongOrNull()
@@ -92,10 +86,7 @@ fun PlatenRoot() {
                     onOpenStudio = { push(Routes.STUDIO) },
                     onNewSheet = { id -> stack = stack.dropLast(1) + Routes.editor(id) },
                 )
-                route == Routes.SETTINGS -> SettingsScreen(settings, update, onBack = ::pop, onOpenStudio = {}, onOpenKeyboard = { push(Routes.KEYBOARD) }, onOpenAppearance = { push(Routes.APPEARANCE) })
-                route == Routes.KEYBOARD -> KeyboardSetupScreen(onBack = ::pop)
-                route == Routes.APPEARANCE -> KeyboardAppearanceScreen(settings, update, onBack = ::pop, onOpenWave = { push(Routes.WAVE) })
-                route == Routes.WAVE -> WaveSettingsScreen(settings, update, onBack = ::pop)
+                route == Routes.SETTINGS -> SettingsScreen(settings, update, onBack = ::pop, onOpenStudio = {})
                 else -> NotesRoute(
                     onOpen = { id -> push(Routes.editor(id)) },
                     onOpenSettings = { push(Routes.SETTINGS) },
