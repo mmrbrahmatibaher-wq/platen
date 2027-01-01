@@ -33,8 +33,8 @@ that look and work the same. The app is free: unlimited notes and PDF export, wi
 |---|---|---|
 | `platen-repo.zip` | The **whole repository**: `android/` source + `web/` source + README, CHANGELOG, LICENSE, screenshots, GitHub Actions workflow · کل مخزن: سورس اندروید و وب، مستندات، اسکرین‌شات‌ها و workflow | Push to GitHub or build the APK yourself · برای گذاشتن روی گیت‌هاب یا ساختن APK |
 | `platen-web.zip` | **Only the web app** (`index.html`, `css/`, `js/`, `assets/`, tests), ready to serve · فقط نسخه‌ی وب، آماده‌ی اجرا | Upload to any static host or open locally · برای آپلود روی هر هاست یا اجرای مستقیم |
-| `Platen-4.3.apk` | The installable Android app · اپ اندروید قابل نصب | Install on a phone · برای نصب روی گوشی |
-| `Platen-4.3-windows.zip` | Portable Windows 10/11 x64 app (`Platen.exe`), no extra install · نسخه‌ی قابل حمل ویندوز | Unzip and run `Platen.exe` · از حالت فشرده خارج کن و اجرا کن |
+| `Platen-4.4.apk` | The installable Android app · اپ اندروید قابل نصب | Install on a phone · برای نصب روی گوشی |
+| `Platen-4.4-windows.zip` | Portable Windows 10/11 x64 app (`Platen.exe`), no extra install · نسخه‌ی قابل حمل ویندوز | Unzip and run `Platen.exe` · از حالت فشرده خارج کن و اجرا کن |
 
 ---
 
@@ -140,7 +140,7 @@ Side-by-side comparisons (same note and seed, rendered by each platform) are in
 ### Android app
 
 #### Download
-APK files are **not** committed to git. Download `Platen-4.3.apk` from the
+APK files are **not** committed to git. Download `Platen-4.4.apk` from the
 [**Releases**](../../releases) page of this repository.
 
 #### Install the APK
@@ -148,7 +148,7 @@ APK files are **not** committed to git. Download `Platen-4.3.apk` from the
 2. Open it; when Android asks, allow *Install unknown apps* for your browser or file manager.
 3. Tap **Install**. Requires Android 8.0 (API 26) or newer.
 
-With a computer: `adb install -r Platen-4.3.apk`.
+With a computer: `adb install -r Platen-4.4.apk`.
 
 #### Requirements to build
 - JDK 17
@@ -217,7 +217,7 @@ Keep a backup: updates must be signed with the same key.
 ---
 
 ### Windows app
-Unzip `Platen-4.3-windows.zip` and run `Platen.exe`. It needs no installer and no extra runtime. Notes stay on that PC. The same shortcuts as the web app work, including arrows, Home and End.
+Unzip `Platen-4.4-windows.zip` and run `Platen.exe`. It needs no installer and no extra runtime. Notes stay on that PC. The same shortcuts as the web app work, including arrows, Home and End.
 
 ### Web app
 
@@ -411,12 +411,12 @@ Then create a release (**Releases → Draft a new release**, tag `v3.2`) and att
 ### اپ اندروید
 
 #### دانلود و نصب
-فایل APK داخل git نیست. `Platen-4.3.apk` رو از صفحه‌ی [**Releases**](../../releases) دانلود کن و بعد:
+فایل APK داخل git نیست. `Platen-4.4.apk` رو از صفحه‌ی [**Releases**](../../releases) دانلود کن و بعد:
 1. فایل رو روی گوشی باز کن.
 2. اگه اندروید پرسید، اجازه‌ی «نصب برنامه‌های ناشناس» رو برای مرورگر یا فایل‌منیجر بده.
 3. **Install** رو بزن. حداقل اندروید ۸ (API 26) لازمه.
 
-با کامپیوتر: `adb install -r Platen-4.3.apk`
+با کامپیوتر: `adb install -r Platen-4.4.apk`
 
 #### پیش‌نیازهای ساخت
 - JDK 17

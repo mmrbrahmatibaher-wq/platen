@@ -1,12 +1,12 @@
-# Publishes GitHub release v4.3 once.
+# Publishes GitHub release v4.4 once.
 # The APK built here is signed with the debug key. Later pushes to main skip the job
 # when that release already has every asset.
-name: Release v4.3
+name: Release v4.4
 
 on:
   push:
     branches: [main]
-    tags: ['v4.3']
+    tags: ['v4.4']
   workflow_dispatch:
 
 permissions:
@@ -18,17 +18,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Publish v4.3 again when this build adds keyboard features
+      - name: Skip when v4.4 already has every asset
         id: existing
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v4.3 --json assets --jq '.assets[].name' > /tmp/assets.txt 2>/dev/null; then
-            if grep -qx 'Platen-4.3.apk' /tmp/assets.txt \
-              && grep -qx 'Platen-4.3-windows.zip' /tmp/assets.txt \
+          if gh release view v4.4 --json assets --jq '.assets[].name' > /tmp/assets.txt 2>/dev/null; then
+            if grep -qx 'Platen-4.4.apk' /tmp/assets.txt \
+              && grep -qx 'Platen-4.4-windows.zip' /tmp/assets.txt \
               && grep -qx 'platen-web.zip' /tmp/assets.txt; then
-              echo "skip=false" >> "$GITHUB_OUTPUT"
-              echo "Replacing v4.3 assets with this build."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "Release v4.4 already has every asset."
               exit 0
             fi
           fi
@@ -71,33 +71,33 @@ jobs:
         if: steps.existing.outputs.skip != 'true'
         run: |
           curl -fsSL -o /tmp/electron-win.zip https://github.com/electron/electron/releases/download/v33.2.1/electron-v33.2.1-win32-x64.zip
-          ELECTRON_ZIP=/tmp/electron-win.zip ZIP="$GITHUB_WORKSPACE/Platen-4.3-windows.zip" bash windows/build-portable.sh
+          ELECTRON_ZIP=/tmp/electron-win.zip ZIP="$GITHUB_WORKSPACE/Platen-4.4-windows.zip" bash windows/build-portable.sh
 
       - name: Build the Android APK
         if: steps.existing.outputs.skip != 'true'
         working-directory: android
         run: |
           ./gradlew assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Platen-4.3.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Platen-4.4.apk"
 
-      - name: Publish release v4.3
+      - name: Publish release v4.4
         if: steps.existing.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > /tmp/release-notes.md << 'EOF'
-          Platen 4.3
+          Platen 4.4
 
-          Platen can be the phone keyboard. Enable Platen in Android keyboard settings, then choose Platen in the keyboard picker. It types English, Persian, and Arabic in other apps. The keys have a clearer vintage press.
+          The Platen keyboard is redrawn as a typewriter: round glass keys on metal stems, a basket of typebars, and a typebar that swings up when a key is pressed. Cream and Darkmatter themes are included. The keyboard name stays Platen.
 
-          پلاتن ۴.۳
+          پلاتن ۴.۴
 
-          پلاتن می‌تواند صفحه‌کلید گوشی باشد. در تنظیمات صفحه‌کلید اندروید، پلاتن را فعال کن و بعد در انتخاب صفحه‌کلید، پلاتن را برگزین. در برنامه‌های دیگر انگلیسی، فارسی و عربی می‌نویسد. کلیدها حس قدیمی‌تری دارند.
+          صفحه‌کلید پلاتن شبیه ماشین تحریر شده است: کلیدهای گرد شیشه‌ای روی میله‌ی فلزی، سبد اهرم‌ها، و اهرمی که با فشار کلید بالا می‌آید. پوسته‌های کرم و دارک‌متر اضافه شده‌اند. نام صفحه‌کلید همان پلاتن است.
           EOF
-          assets=(Platen-4.3-windows.zip platen-web.zip Platen-4.3.apk)
-          if gh release view v4.3 >/dev/null 2>&1; then
-            gh release edit v4.3 --title "Platen 4.3" --notes-file /tmp/release-notes.md
-            gh release upload v4.3 "${assets[@]}" --clobber
+          assets=(Platen-4.4-windows.zip platen-web.zip Platen-4.4.apk)
+          if gh release view v4.4 >/dev/null 2>&1; then
+            gh release edit v4.4 --title "Platen 4.4" --notes-file /tmp/release-notes.md
+            gh release upload v4.4 "${assets[@]}" --clobber
           else
-            gh release create v4.3 "${assets[@]}" --title "Platen 4.3" --notes-file /tmp/release-notes.md
+            gh release create v4.4 "${assets[@]}" --title "Platen 4.4" --notes-file /tmp/release-notes.md
           fi

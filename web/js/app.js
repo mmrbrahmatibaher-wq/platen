@@ -210,7 +210,7 @@ class App {
           toggle('Typewriter mode', 'On a phone, Platen’s own keys replace the system keyboard. On a computer, a drawn machine follows the physical keys. Turn this off to type with the normal keyboard.', !!s.typewriterMode, 'sw_typewriter', (v) => upd(() => ({ typewriterMode: v }))),
           toggle('Typewriter click', 'A click and a short tick for the typewriter keys', s.typewriterClick !== false, 'sw_tw_click', (v) => upd(() => ({ typewriterClick: v })), !!s.typewriterMode),
           h('div', { class: 'row-sub', style: { color: p.muted, paddingTop: '6px' }, text: 'Keyboard theme' }),
-          h('div', { class: 'theme-picks' }, [['classic', 'Classic silver'], ['gold', 'Black & gold'], ['mint', 'Mint cream'], ['dark', 'Dark'], ['wood', 'Wood']].map(([id, label]) =>
+          h('div', { class: 'theme-picks' }, [['classic', 'Classic silver'], ['gold', 'Black & gold'], ['mint', 'Mint cream'], ['dark', 'Dark'], ['wood', 'Wood'], ['cream', 'Cream'], ['darkmatter', 'Darkmatter Edition']].map(([id, label]) =>
             h('button', { class: 'theme-pick', 'data-tag': `keytheme_${id}`, style: { borderColor: s.keyTheme === id ? p.indicator : p.muted, color: p.onBackground }, onClick: () => upd(() => ({ keyTheme: id })) }, label))),
           h('div', { class: 'row-sub', style: { color: p.muted, paddingTop: '6px' }, text: 'Keyboard language' }),
           h('div', { class: 'theme-picks' }, [['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']].map(([id, label]) =>
@@ -224,7 +224,7 @@ class App {
           toggle('Lamp on', null, s.lampOn, 'sw_lamp', (v) => upd(() => ({ lampOn: v }))),
           sliderRow('Warmth', 'lampWarmth', 'set_warmth'), sliderRow('Intensity', 'lampIntensity', 'set_intensity'), sliderRow('Beam', 'lampBeam', 'set_beam')),
         ...section('Credits', h('div', { class: 'row-sub credits', 'data-tag': 'credits', style: { color: p.muted }, text: CREDITS })),
-        h('div', { class: 'row-sub', style: { color: p.muted, padding: '16px 8px 0' } }, 'Platen web \u00B7 v4.3 \u00B7 notes stay in this browser (localStorage).')));
+        h('div', { class: 'row-sub', style: { color: p.muted, padding: '16px 8px 0' } }, 'Platen web \u00B7 v4.4 \u00B7 notes stay in this browser (localStorage).')));
     this.root.append(screen);
     return { unmount() {} };
   }

@@ -6,7 +6,7 @@ import { DEFAULT_SETTINGS } from '../js/store.js';
 
 test('typewriter mode defaults off and layouts cover English, Persian and Arabic', () => {
   assert.equal(DEFAULT_SETTINGS.typewriterMode, false);
-  assert.equal(KEY_THEMES.length, 5);
+  assert.equal(KEY_THEMES.length, 7);
   const fa = phoneRows('fa').flat().join('');
   assert.ok(fa.includes('پ') && fa.includes('چ') && fa.includes('ی') && fa.includes('ک'));
   assert.equal(zwnjFor('fa'), '\u200c');
