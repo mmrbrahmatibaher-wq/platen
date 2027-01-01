@@ -1,6 +1,6 @@
-# Publishes GitHub release v4.5 once.
-# The APK built here is signed with the debug key. Later pushes to main skip the job
-# when that release already has every asset.
+# Replaces the v4.5 APK with the owner-signed build.
+# The signed APK lives on the orphan branch release-assets/v4.5, not on main.
+# Later pushes to main skip the job when that release already has the signed APK.
 name: Release v4.5
 
 on:
@@ -18,86 +18,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Skip when v4.5 already has every asset
+      - name: Skip when v4.5 already has the signed APK
         id: existing
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v4.5 --json assets --jq '.assets[].name' > /tmp/assets.txt 2>/dev/null; then
-            if grep -qx 'Platen-4.5.apk' /tmp/assets.txt \
-              && grep -qx 'Platen-4.5-windows.zip' /tmp/assets.txt \
-              && grep -qx 'platen-web.zip' /tmp/assets.txt; then
+          if gh release view v4.5 --json assets > /tmp/release.json 2>/dev/null; then
+            apk=$(jq -r '.assets[] | select(.name=="Platen-4.5.apk") | .digest' /tmp/release.json)
+            if [ "$apk" = "sha256:b5aefa1671b2df192e2115bb439038ba1edb0eccf3c6f51636ee44697b34a9cf" ]; then
               echo "skip=true" >> "$GITHUB_OUTPUT"
-              echo "Release v4.5 already has every asset."
+              echo "Release v4.5 already has the signed APK."
               exit 0
             fi
           fi
           echo "skip=false" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-node@v4
-        if: steps.existing.outputs.skip != 'true'
-        with:
-          node-version: 20
-
-      - uses: actions/setup-java@v4
-        if: steps.existing.outputs.skip != 'true'
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Prepare the Android SDK already on the runner
+      - name: Fetch and verify the signed APK
         if: steps.existing.outputs.skip != 'true'
         run: |
-          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "sdk.dir=$SDK" > android/local.properties
-          SM="$(find "$SDK/cmdline-tools" -name sdkmanager | head -1)"
-          yes | "$SM" --licenses >/dev/null || true
-          "$SM" "platforms;android-34" "build-tools;34.0.0"
+          git fetch origin release-assets/v4.5
+          git show origin/release-assets/v4.5:Platen-4.5.apk > Platen-4.5.apk
+          echo "b5aefa1671b2df192e2115bb439038ba1edb0eccf3c6f51636ee44697b34a9cf  Platen-4.5.apk" | sha256sum -c
 
-      - name: Web tests
-        if: steps.existing.outputs.skip != 'true'
-        working-directory: web
-        run: npm test
-
-      - name: Pack the web app
-        if: steps.existing.outputs.skip != 'true'
-        run: |
-          rm -rf /tmp/platen-web platen-web.zip
-          mkdir -p /tmp/platen-web
-          cp -a web/index.html web/manifest.webmanifest web/css web/js web/assets web/tests web/package.json web/README.md /tmp/platen-web/
-          (cd /tmp && zip -qr "$GITHUB_WORKSPACE/platen-web.zip" platen-web)
-
-      - name: Build the Windows zip
-        if: steps.existing.outputs.skip != 'true'
-        run: |
-          curl -fsSL -o /tmp/electron-win.zip https://github.com/electron/electron/releases/download/v33.2.1/electron-v33.2.1-win32-x64.zip
-          ELECTRON_ZIP=/tmp/electron-win.zip ZIP="$GITHUB_WORKSPACE/Platen-4.5-windows.zip" bash windows/build-portable.sh
-
-      - name: Build the Android APK
-        if: steps.existing.outputs.skip != 'true'
-        working-directory: android
-        run: |
-          ./gradlew assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Platen-4.5.apk"
-
-      - name: Publish release v4.5
+      - name: Replace the v4.5 APK
         if: steps.existing.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cat > /tmp/release-notes.md << 'EOF'
-          Platen 4.5
-
-          The app is the 4.1 typewriter again. Persian, English, and mixed lines still run to the margin. Notes stay free, the caret can sit anywhere, and the Windows app keeps notes after a restart.
-
-          پلاتن ۴.۵
-
-          برنامه دوباره همان ماشین‌تحریر ۴.۱ است. سطرهای فارسی، انگلیسی و ترکیبی تا حاشیه می‌رسند. یادداشت‌ها رایگان‌اند، نشانگر هر جا می‌نشیند، و نسخه‌ی ویندوز یادداشت‌ها را بعد از بستن نگه می‌دارد.
-          EOF
-          assets=(Platen-4.5-windows.zip platen-web.zip Platen-4.5.apk)
-          if gh release view v4.5 >/dev/null 2>&1; then
-            gh release edit v4.5 --title "Platen 4.5" --notes-file /tmp/release-notes.md
-            gh release upload v4.5 "${assets[@]}" --clobber
-          else
-            gh release create v4.5 "${assets[@]}" --title "Platen 4.5" --notes-file /tmp/release-notes.md
-          fi
+          gh release upload v4.5 Platen-4.5.apk --clobber
+          digest=$(gh release view v4.5 --json assets --jq '.assets[] | select(.name=="Platen-4.5.apk") | .digest')
+          test "$digest" = "sha256:b5aefa1671b2df192e2115bb439038ba1edb0eccf3c6f51636ee44697b34a9cf"
