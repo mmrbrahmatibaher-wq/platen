@@ -1,7 +1,3 @@
 <resources>
     <string name="app_name">Platen</string>
-    <string name="ime_name">Platen</string>
-    <string name="ime_subtype_en">English</string>
-    <string name="ime_subtype_fa">فارسی</string>
-    <string name="ime_subtype_ar">العربية</string>
 </resources>
