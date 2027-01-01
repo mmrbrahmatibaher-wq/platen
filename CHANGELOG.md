@@ -2,6 +2,9 @@
 
 All notable changes to Platen. Android `versionName` / `versionCode` in brackets.
 
+## 4.4 [10] — 2026-12-31
+- The Platen keyboard is redrawn to match a typewriter: round glass keys on metal stems, a basket of typebars behind the top row, and the matching typebar swinging up on each press. Cream and Darkmatter Edition are included. English, Persian, Arabic, dictation, sounds, and the size slider stay.
+
 ## 4.3 [9] — 2026-12-31
 - Platen is also a phone keyboard. Enable it in Android keyboard settings, then choose Platen in the keyboard picker. It types in English, Persian and Arabic in other apps.
 - The typewriter keys have chrome rings, cream glass faces and a visible downward press, with the matching typebar swinging up.

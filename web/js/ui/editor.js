@@ -411,7 +411,7 @@ export class Editor {
     Object.assign(this.el.style, { width: w + 'px', height: hgt + 'px', top: top + 'px', left: left + 'px' });
     const portrait = this.portrait;
     this.el.style.background = portrait ? lerpColor(this.palette.stageSide, PORTRAIT_VOID, 0.8) : this.palette.stageSide;
-    const keyH = this.settings?.typewriterMode ? (touchKeyboardWanted() ? 248 : 210) : 0;
+    const keyH = this.settings?.typewriterMode ? (touchKeyboardWanted() ? 286 : 308) : 0;
     if (keyH) hgt = Math.max(240, hgt - keyH);
     const sizeKey = `${w}x${hgt}|${portrait}|${window.devicePixelRatio}|${keyH}`;
     if (sizeKey !== this._sizeKey) {
@@ -420,6 +420,7 @@ export class Editor {
       this.stage.resize(w, hgt, portrait);
       this.renderChrome();
     }
+    if (this.settings?.typewriterMode) this.keyboard?.render();
   }
 
   // ---------------------------------------------------------------------------- input
