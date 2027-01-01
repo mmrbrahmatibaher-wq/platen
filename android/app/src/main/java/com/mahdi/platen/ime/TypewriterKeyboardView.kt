@@ -123,7 +123,7 @@ class TypewriterKeyboardView(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
-        val h = (286 * resources.displayMetrics.density).toInt()
+        val h = (312 * resources.displayMetrics.density).toInt()
         setMeasuredDimension(w, h)
     }
 
@@ -135,10 +135,10 @@ class TypewriterKeyboardView(
         val d = resources.displayMetrics.density
         val rtl = KeyLayouts.language(lang).rtl && !symbols
         val rows = KeyLayouts.rows(lang, shift || caps, symbols)
-        val side = 8f * d
-        val gap = 2.0f * d
-        // Size every row, including Persian's 12-key top row, so caps keep a small gap.
-        var fitD = 36.4f * d
+        val side = 4f * d
+        val gap = 0.7f * d
+        // Size every row, including Persian's 12-key top row, so neighbouring caps nearly touch.
+        var fitD = 46f * d
         rows.forEachIndexed { ri, row ->
             val units = if (ri == 2) 1.42f + row.size + 1f else row.size.toFloat()
             val gaps = if (ri == 2) row.size + 1 else (row.size - 1).coerceAtLeast(0)
@@ -146,13 +146,13 @@ class TypewriterKeyboardView(
             if (units > 0f) fitD = min(fitD, avail / units)
         }
         keyD = fitD * keyScale
-        keysTop = 78f * d
-        val pitch = keyD * 0.72f
+        keysTop = 88f * d
+        val pitch = keyD * 0.78f
         rows.forEachIndexed { ri, row ->
             val labels = if (rtl) row.reversed() else row
             // Farther rows sit higher and a little smaller, like the reference machine.
-            val scale = 0.93f + ri * 0.035f
-            val squash = 0.97f
+            val scale = 0.97f + ri * 0.015f
+            val squash = 0.98f
             val dia = keyD * scale
             val capH = dia * squash
             val y = keysTop + ri * pitch
@@ -193,20 +193,20 @@ class TypewriterKeyboardView(
             slots += Slot(RectF(x, y, x + dia, y + capH), "نیم", "text", "\u200c", scale = scale)
             x += dia + gap
         }
-        val enterW = dia * 1.72f
+        val enterW = dia * 2.35f
         val enterLeft = width - side - enterW
-        val barH = capH * 0.78f
+        val barH = capH * 0.76f
         val barTop = y + (capH - barH) / 2f
-        val spaceLeft = x + 8f * d
-        val spaceRight = enterLeft - gap
-        val spaceW = min(spaceRight - spaceLeft, dia * 5.4f)
+        val spaceLeft = x + 6f * d
+        val spaceRight = enterLeft - 6f * d
+        val spaceW = spaceRight - spaceLeft
         val spaceX = (spaceLeft + spaceRight - spaceW) / 2f
         slots += Slot(RectF(spaceX, barTop, spaceX + spaceW, barTop + barH), "", "space", scale = scale)
         slots += Slot(RectF(enterLeft, barTop, width - side, barTop + barH), enterLabel, "enter", scale = scale)
-        val basketL = width * 0.20f
-        val basketR = width * 0.80f
+        val basketL = width * 0.18f
+        val basketR = width * 0.82f
         slots.forEachIndexed { i, slot ->
-            val bar = (((slot.rect.centerX() - basketL) / (basketR - basketL)) * 23f).toInt().coerceIn(0, 23)
+            val bar = (((slot.rect.centerX() - basketL) / (basketR - basketL)) * 27f).toInt().coerceIn(0, 27)
             slots[i] = slot.copy(bar = bar)
         }
     }
@@ -263,15 +263,15 @@ class TypewriterKeyboardView(
         val bmp = barBmp ?: return
         val active = if (pressed >= 0) slots.getOrNull(pressed)?.bar ?: -1 else -1
         val travel = if (pressed >= 0) (pressTravel(d) / (11f * d)).coerceIn(0f, 1f) else 0f
-        val count = 24
-        val left = width * 0.20f
-        val span = width * 0.60f
+        val count = 28
+        val left = width * 0.18f
+        val span = width * 0.64f
         val spaceBottom = slots.firstOrNull { it.kind == "space" }?.rect?.bottom ?: (keysTop + keyD * 3.4f)
         val footY = spaceBottom + 14f * d
         val headSrc = android.graphics.Rect(18, 4, bmp.width - 18, 116)
         val shaftSrc = android.graphics.Rect(26, 124, bmp.width - 26, bmp.height - 6)
-        val headH = keyD * 0.62f
-        val headW = keyD * 0.22f
+        val headH = keyD * 0.92f
+        val headW = (span / (count - 1f)) * 0.78f
         for (i in 0 until count) {
             val struck = i == active && travel > 0.05f
             if (pass == BarPass.REST && struck) continue
@@ -279,7 +279,7 @@ class TypewriterKeyboardView(
             val t = i / (count - 1f)
             val arc = kotlin.math.sin(t * Math.PI).toFloat()
             // Lower part of each slug sits behind the top key row.
-            val restHead = keysTop - headH * 0.92f - arc * 4.5f * d
+            val restHead = keysTop - headH * 0.98f - arc * 6f * d
             val liftCap = (restHead - 40f * d).coerceAtLeast(0f)
             val lift = if (struck) min(26f * d, liftCap) * travel else 0f
             val toward = if (struck) (0.5f - t) * width * 0.10f * travel else 0f
@@ -484,7 +484,7 @@ class TypewriterKeyboardView(
         val ink = when {
             slot.kind == "back" -> Color.WHITE
             darkTheme() -> Color.rgb(232, 232, 236)
-            else -> Color.rgb(32, 32, 36)
+            else -> Color.rgb(8, 8, 10)
         }
         when (slot.kind) {
             "shift" -> drawShift(canvas, dst, ink, d)
@@ -495,12 +495,13 @@ class TypewriterKeyboardView(
                 val rtl = slot.label.any { it.code > 0x0600 }
                 val shown = if (!rtl && slot.label.length == 1 && slot.label[0].isLetter()) slot.label.uppercase() else slot.label
                 text.typeface = if (rtl) naskh else latin
+                text.isFakeBoldText = true
                 val size = slot.rect.height()
                 text.textSize = when {
                     shown.length > 2 -> size * 0.30f
                     slot.kind == "lang" -> size * 0.30f
                     slot.kind == "sym" -> size * 0.28f
-                    else -> size * 0.42f
+                    else -> size * 0.50f
                 }
                 text.color = ink
                 val maxW = dst.width() * 0.62f
@@ -510,6 +511,7 @@ class TypewriterKeyboardView(
                 val fm = text.fontMetrics
                 val cy = dst.centerY() - (fm.ascent + fm.descent) / 2f - dst.height() * 0.01f
                 canvas.drawText(shown, dst.centerX(), cy, text)
+                text.isFakeBoldText = false
             }
         }
     }

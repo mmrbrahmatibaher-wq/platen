@@ -77,7 +77,7 @@ export class TypewriterKeyboard {
     this.el.style.setProperty('--tw-base', theme.base);
     this.el.style.setProperty('--tw-edge', theme.baseEdge);
     const width = this.el.clientWidth || this.host.clientWidth || 390;
-    const height = this.mode === 'desktop' ? 292 : 286;
+    const height = this.mode === 'desktop' ? 312 : 312;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     this.canvas.width = Math.round(width * dpr);
     this.canvas.height = Math.round(height * dpr);
@@ -95,10 +95,10 @@ export class TypewriterKeyboard {
     const lang = languageOf(this.lang);
     const rows = phoneRows(this.lang, { shift: this.shift, symbols: this.symbols });
     const rtl = lang.rtl && !this.symbols;
-    const top = this.mode === 'desktop' ? 64 : 78;
-    const gapGuess = 2;
-    let fitD = this.mode === 'desktop' ? 52 : 36.4;
-    const span = this.mode === 'desktop' ? Math.min(width, 860) - 48 : width - 16;
+    const top = this.mode === 'desktop' ? 72 : 88;
+    const gapGuess = 0.7;
+    let fitD = this.mode === 'desktop' ? 58 : 46;
+    const span = this.mode === 'desktop' ? Math.min(width, 860) - 24 : width - 8;
     rows.forEach((row, ri) => {
       const units = ri === 2 ? 1.42 + row.length + 1 : row.length;
       const gaps = ri === 2 ? row.length + 1 : Math.max(0, row.length - 1);
@@ -113,15 +113,15 @@ export class TypewriterKeyboard {
     this.keysTop = top;
     this.machineLeft = (width - machine) / 2;
     this.machineW = machine;
-    const gap = 2;
-    const pitch = keyD * 0.72;
+    const gap = 0.7;
+    const pitch = keyD * 0.78;
     this.pitch = pitch;
     this.slots = [];
     rows.forEach((row, ri) => {
       const labels = rtl ? [...row].reverse() : row;
-      const scale = 0.93 + ri * 0.035;
+      const scale = 0.97 + ri * 0.015;
       const dia = keyD * scale;
-      const capH = dia * 0.97;
+      const capH = dia * 0.98;
       const y = top + ri * pitch;
       if (ri === 2) {
         const shiftW = dia * 1.42;
@@ -148,8 +148,8 @@ export class TypewriterKeyboard {
     const letterBottom = this.slots.reduce((m, s) => Math.max(m, s.y + s.h), top);
     const y = letterBottom + 4;
     const dia = keyD;
-    const capH = dia * 0.97;
-    let x = this.machineLeft + 6;
+    const capH = dia * 0.98;
+    let x = this.machineLeft + 4;
     this.slots.push({ x, y, w: dia, h: capH, label: this.symbols ? 'ABC' : '123', kind: 'sym' });
     x += dia + gap;
     this.slots.push({ x, y, w: dia, h: capH, label: lang.short, kind: 'lang' });
@@ -158,13 +158,13 @@ export class TypewriterKeyboard {
       this.slots.push({ x, y, w: dia, h: capH, label: 'نیم', kind: 'text', payload: '\u200c' });
       x += dia + gap;
     }
-    const enterW = dia * 1.72;
-    const enterLeft = this.machineLeft + this.machineW - 6 - enterW;
-    const barH = capH * 0.78;
+    const enterW = dia * 2.35;
+    const enterLeft = this.machineLeft + this.machineW - 4 - enterW;
+    const barH = capH * 0.76;
     const barTop = y + (capH - barH) / 2;
-    const spaceLeft = x + 8;
-    const spaceRight = enterLeft - gap;
-    const spaceW = Math.min(spaceRight - spaceLeft, this.mode === 'desktop' ? spaceRight - spaceLeft : dia * 5.4);
+    const spaceLeft = x + 6;
+    const spaceRight = enterLeft - 6;
+    const spaceW = spaceRight - spaceLeft;
     const spaceX = (spaceLeft + spaceRight - spaceW) / 2;
     this.slots.push({ x: spaceX, y: barTop, w: Math.max(40, spaceW), h: barH, label: '', kind: 'space', code: 'Space' });
     this.slots.push({ x: enterLeft, y: barTop, w: enterW, h: barH, label: '↵', kind: 'enter', code: 'Enter' });
@@ -211,28 +211,28 @@ export class TypewriterKeyboard {
   drawBars(ctx, width, dark, active, pass) {
     const bar = sprite(dark ? 'typebar_dark.png' : 'typebar.png');
     if (!bar.complete || !bar.naturalWidth) return;
-    const count = 24;
+    const count = 28;
     const machineL = this.machineLeft || 0;
     const machineW = this.machineW || width;
-    const left = machineL + machineW * 0.20;
-    const span = machineW * 0.60;
+    const left = machineL + machineW * 0.18;
+    const span = machineW * 0.64;
     const keysTop = this.keysTop || 58;
     const space = this.slots.find((s) => s.kind === 'space');
     const footY = (space ? space.y + space.h : keysTop + this.keyD * 3.4) + 14;
     const activeBar = active >= 0
-      ? Math.max(0, Math.min(23, Math.round(((this.slots[active].x + this.slots[active].w / 2) - left) / span * 23)))
+      ? Math.max(0, Math.min(27, Math.round(((this.slots[active].x + this.slots[active].w / 2) - left) / span * 27)))
       : -1;
     const headSrc = [18, 4, bar.naturalWidth - 36, 112];
     const shaftSrc = [26, 124, bar.naturalWidth - 52, bar.naturalHeight - 130];
-    const headH = this.keyD * 0.62;
-    const headW = this.keyD * 0.22;
+    const headH = this.keyD * 0.92;
+    const headW = (span / (count - 1)) * 0.78;
     for (let i = 0; i < count; i++) {
       const struck = i === activeBar;
       if (pass === 'rest' && struck) continue;
       if (pass !== 'rest' && !struck) continue;
       const t = i / (count - 1);
       const arc = Math.sin(t * Math.PI);
-      const restHead = keysTop - headH * 0.92 - arc * 4.5;
+      const restHead = keysTop - headH * 0.98 - arc * 6;
       const lift = struck ? Math.min(26, Math.max(0, restHead - 40)) : 0;
       const toward = struck ? (0.5 - t) * machineW * 0.10 : 0;
       const lean = (t - 0.5) * 7 + (struck ? (0.5 - t) * 18 : 0);
@@ -284,7 +284,7 @@ export class TypewriterKeyboard {
     ctx.ellipse(slot.x + slot.w / 2, y + slot.h + 0.6, slot.w * 0.28, 1.4, 0, 0, Math.PI * 2);
     ctx.fill();
     if (img.complete && img.naturalWidth) ctx.drawImage(img, slot.x, y, slot.w, slot.h);
-    const ink = slot.kind === 'back' ? '#fff' : dark ? '#e8e8ec' : '#202024';
+    const ink = slot.kind === 'back' ? '#fff' : dark ? '#f2f2f4' : '#08080a';
     const cx = slot.x + slot.w / 2;
     const cy = y + slot.h / 2;
     const u = slot.h;
@@ -352,13 +352,13 @@ export class TypewriterKeyboard {
     if (!slot.label) return;
     const rtl = /[\u0600-\u06FF]/.test(slot.label);
     const shown = !rtl && slot.label.length === 1 && /[a-z]/i.test(slot.label) ? slot.label.toUpperCase() : slot.label;
-    let size = slot.kind === 'sym' || slot.kind === 'lang' || shown.length > 2 ? slot.h * 0.28 : slot.h * 0.42;
-    ctx.font = `${size}px ${rtl ? '"Noto Naskh Arabic"' : '"Special Elite"'}, serif`;
+    let size = slot.kind === 'sym' || slot.kind === 'lang' || shown.length > 2 ? slot.h * 0.30 : slot.h * 0.50;
+    ctx.font = `700 ${size}px ${rtl ? '"Noto Naskh Arabic"' : '"Special Elite"'}, serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     while (ctx.measureText(shown).width > slot.w * 0.62 && size > slot.h * 0.20) {
       size -= 0.6;
-      ctx.font = `${size}px ${rtl ? '"Noto Naskh Arabic"' : '"Special Elite"'}, serif`;
+      ctx.font = `700 ${size}px ${rtl ? '"Noto Naskh Arabic"' : '"Special Elite"'}, serif`;
     }
     ctx.fillText(shown, cx, cy);
   }

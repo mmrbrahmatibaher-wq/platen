@@ -27,14 +27,14 @@ def key_sprite(face, dark=False, red=False):
     n = 512
     yy, xx = np.mgrid[0:n, 0:n]
     cx = cy = (n - 1) / 2
-    dx = (xx - cx) / (n * 0.46)
-    dy = (yy - cy) / (n * 0.46)
+    dx = (xx - cx) / (n * 0.492)
+    dy = (yy - cy) / (n * 0.492)
     r = np.sqrt(dx * dx + dy * dy)
     # Slight perspective: the cap is a touch shorter than wide.
     ang = np.arctan2(dy, dx)
     rgba = np.zeros((n, n, 4), np.float32)
 
-    ring = smooth(r - 0.996, 0.010) * smooth(0.905 - r, 0.012)
+    ring = smooth(r - 0.996, 0.010) * smooth(0.835 - r, 0.012)
     # Chrome: bright upper-left, darker lower-right, thin specular line.
     light = 0.62 + 0.38 * np.clip(-0.40 * dx - 0.85 * dy, -1, 1)
     spec = np.exp(-((r - 0.952) ** 2) / 0.00045) * np.clip(-dx - dy, 0, 1)
@@ -46,7 +46,7 @@ def key_sprite(face, dark=False, red=False):
     rgba[..., 2] = np.where(ring > 0.02, chrome, rgba[..., 2])
     rgba[..., 3] = np.maximum(rgba[..., 3], ring * 255)
 
-    face_m = smooth(r - 0.908, 0.012)
+    face_m = smooth(r - 0.842, 0.012)
     # Glass cap: mostly flat cream, brighter toward the upper left, shaded at the rim.
     dome = np.clip(1.0 - r * 0.16, 0, 1)
     hx, hy = -0.22, -0.28
@@ -76,7 +76,7 @@ def pill_sprite(face, dark=False, red=False, w=640, h=260):
     dy = (yy - cy) / rad
     r = np.sqrt(dx * dx + dy * dy)
     rgba = np.zeros((h, w, 4), np.float32)
-    ring = smooth(r - 1.0, 0.025) * smooth(0.82 - r, 0.025)
+    ring = smooth(r - 1.0, 0.025) * smooth(0.74 - r, 0.025)
     light = 0.62 + 0.36 * np.clip(-0.15 * dx - 0.9 * dy, -1, 1)
     chrome = np.clip(light * 225, 50, 255)
     if dark:
@@ -86,13 +86,13 @@ def pill_sprite(face, dark=False, red=False, w=640, h=260):
     rgba[..., 2] = np.where(ring > 0.02, chrome, rgba[..., 2])
     rgba[..., 3] = np.maximum(rgba[..., 3], ring * 255)
 
-    face_m = smooth(r - 0.84, 0.025)
-    dome = np.clip(1.0 - np.abs(dy) * 0.35, 0, 1)
-    catch = np.exp(-((yy - cy + rad * 0.35) ** 2) / (rad * 0.22) ** 2) * np.clip(1 - np.abs(xx - w * 0.38) / (w * 0.4), 0, 1)
+    face_m = smooth(r - 0.76, 0.025)
+    dome = np.clip(1.0 - np.abs(dy) * 0.18, 0, 1)
+    catch = np.exp(-((yy - cy + rad * 0.28) ** 2) / (rad * 0.18) ** 2) * np.clip(1 - np.abs(xx - w * 0.38) / (w * 0.4), 0, 1)
     base = np.array(face, np.float32)
-    col = base[None, None, :] * (0.82 + 0.2 * dome)[..., None]
-    col = col + catch[..., None] * (28 if not red else 16)
-    shade = np.clip((yy - cy) / rad, 0, 1) * 0.16
+    col = base[None, None, :] * (0.90 + 0.10 * dome)[..., None]
+    col = col + catch[..., None] * (16 if not red else 10)
+    shade = np.clip((yy - cy) / rad, 0, 1) * 0.08
     col = col * (1.0 - shade)[..., None]
     for i in range(3):
         rgba[..., i] = np.where(face_m > 0.02, np.clip(col[..., i], 0, 255), rgba[..., i])

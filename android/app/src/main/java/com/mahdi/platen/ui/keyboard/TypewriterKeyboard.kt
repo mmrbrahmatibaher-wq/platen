@@ -34,6 +34,6 @@ fun TypewriterKeyboard(
             view.theme = KeyThemes.of(themeId)
             view.lang = langId
         },
-        modifier = Modifier.fillMaxWidth().height(286.dp).testTag("typewriterKeyboard"),
+        modifier = Modifier.fillMaxWidth().height(312.dp).testTag("typewriterKeyboard"),
     )
 }

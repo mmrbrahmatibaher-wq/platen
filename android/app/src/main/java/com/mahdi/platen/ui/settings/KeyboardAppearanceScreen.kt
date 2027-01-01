@@ -77,7 +77,7 @@ fun KeyboardAppearanceScreen(settings: Settings, onChange: ((Settings) -> Settin
                     view.keyScale = settings.keyboardSize
                     view.suggestions = listOf("hello", "سلام", "the")
                 },
-                modifier = Modifier.fillMaxWidth().height(286.dp).testTag("keyboard_preview"),
+                modifier = Modifier.fillMaxWidth().height(312.dp).testTag("keyboard_preview"),
             )
         }
     }
